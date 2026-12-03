@@ -209,7 +209,7 @@ export async function generateMetadata({ params }) {
     { slug }
   );
 
-  const siteConfig = await client.fetch(`*[_type == "siteSettings"][0]{ siteName, defaultSeoTitle, defaultSeoDescription }`);
+  const siteConfig = await client.fetch(`*[_type == "siteSettings"][0]{ siteName, defaultSeoTitle, defaultSeoDescription, ogImage, "ogImageUrl": ogImage.asset->url }`);
   const baseUrl = "https://futureflowai.in";
 
   const metaTitle = post?.seoTitle || post?.title || siteConfig?.defaultSeoTitle || siteConfig?.siteName || "FutureFlow AI";
@@ -240,7 +240,11 @@ export async function generateMetadata({ params }) {
     metaDescription = post?.description || siteConfig?.defaultSeoDescription || "Practical SEO guides and digital marketing strategies.";
   }
 
-  const imageUrl = post?.mainImage ? urlFor(post.mainImage).width(1200).height(630).url() : null;
+  const imageUrl = post?.mainImage
+    ? urlFor(post.mainImage).width(1200).height(630).fit('crop').auto('format').url()
+    : (siteConfig?.ogImage
+        ? urlFor(siteConfig.ogImage).width(1200).height(630).fit('crop').auto('format').url()
+        : (siteConfig?.ogImageUrl || null));
 
   return {
     title: metaTitle,

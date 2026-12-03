@@ -20,12 +20,15 @@ const bricolageGrotesque = Bricolage_Grotesque({
 });
 
 export async function generateMetadata() {
-  const config = await client.fetch(`*[_type == "siteSettings"][0]{ defaultSeoTitle, defaultSeoDescription, favicon, siteName, "faviconUrl": favicon.asset->url }`);
+  const config = await client.fetch(`*[_type == "siteSettings"][0]{ defaultSeoTitle, defaultSeoDescription, favicon, ogImage, siteName, "faviconUrl": favicon.asset->url, "ogImageUrl": ogImage.asset->url }`);
   const baseUrl = "https://futureflowai.in";
 
   const title = config?.defaultSeoTitle || "SEO & Digital Marketing Strategies | FutureFlow AI";
   const description = config?.defaultSeoDescription || "Practical SEO guides and digital marketing strategies covering content, social media, paid advertising, analytics, and website growth.";
   const faviconUrl = config?.faviconUrl || (config?.favicon ? urlFor(config.favicon).url() : "/favicon.ico");
+  const ogImageUrl = config?.ogImage
+    ? urlFor(config.ogImage).width(1200).height(630).fit('crop').auto('format').url()
+    : (config?.ogImageUrl || null);
 
   return {
     metadataBase: new URL(baseUrl),
@@ -44,11 +47,20 @@ export async function generateMetadata() {
       siteName: config?.siteName || "FutureFlow AI",
       locale: 'en_US',
       type: 'website',
+      ...(ogImageUrl ? {
+        images: [{
+          url: ogImageUrl,
+          width: 1200,
+          height: 630,
+          alt: config?.siteName || "FutureFlow AI",
+        }]
+      } : {}),
     },
     twitter: {
       card: 'summary_large_image',
       title: title,
       description: description,
+      ...(ogImageUrl ? { images: [ogImageUrl] } : {}),
     },
     icons: {
       icon: [
