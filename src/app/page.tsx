@@ -83,7 +83,7 @@ export default async function Home() {
         key={post._id}
         className="group flex flex-col bg-white rounded-2xl sm:rounded-3xl border border-slate-100 overflow-hidden hover:shadow-2xl hover:border-[#0878F9]/30 transition-all h-full"
       >
-        <Link href={`/post/${post.slug?.current}`} className="aspect-video w-full overflow-hidden bg-slate-100 block">
+        <Link href={`/post/${post.slug?.current?.trim()}`} className="aspect-video w-full overflow-hidden bg-slate-100 block">
           {post.mainImage && (
             <img
                 src={urlFor(post.mainImage).width(width).height(height).quality(80).auto('format').url()}
@@ -105,7 +105,7 @@ export default async function Home() {
                {categoryTitle}
              </Link>
            </div>
-           <Link href={`/post/${post.slug?.current}`}>
+           <Link href={`/post/${post.slug?.current?.trim()}`}>
              <h3 className={`${size === "sm" ? "text-lg" : "text-xl"} font-black leading-snug text-[#0B1739] group-hover:text-[#0878F9] transition-colors brand-header line-clamp-2 mb-4`}>
                 {post.title}
              </h3>
@@ -135,7 +135,7 @@ export default async function Home() {
     "itemListElement": (latestPosts || []).slice(0, 10).map((post: any, idx: number) => ({
       "@type": "ListItem",
       "position": idx + 1,
-      "url": `https://futureflowai.in/post/${post.slug?.current}`,
+      "url": `https://futureflowai.in/post/${post.slug?.current?.trim()}`,
       "name": post.title
     }))
   };
@@ -184,7 +184,7 @@ export default async function Home() {
                 )}
               </div>
               <div className="lg:col-span-6 order-1 lg:order-2">
-                <Link href={heroPost?.slug ? `/post/${heroPost.slug.current}` : "#"} className="block group">
+                <Link href={heroPost?.slug?.current ? `/post/${heroPost.slug.current.trim()}` : "#"} className="block group">
                   <div className="aspect-video rounded-2xl sm:rounded-3xl overflow-hidden bg-slate-900 border-4 border-white/5 shadow-2xl transition-transform duration-500 group-hover:scale-[1.02]">
                     {heroPost?.mainImage && (
                       <img

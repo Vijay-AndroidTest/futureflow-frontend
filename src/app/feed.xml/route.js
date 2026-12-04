@@ -16,10 +16,10 @@ export async function GET() {
     .map((post) => `
     <item>
       <title>${escapeXml(post.title)}</title>
-      <link>${baseUrl}/post/${post.slug}</link>
+      <link>${baseUrl}/post/${post.slug?.trim()}</link>
       <description>${escapeXml(post.description || "")}</description>
       <pubDate>${new Date(post.publishedAt).toUTCString()}</pubDate>
-      <guid>${baseUrl}/post/${post.slug}</guid>
+      <guid>${baseUrl}/post/${post.slug?.trim()}</guid>
     </item>
   `)
     .join("");

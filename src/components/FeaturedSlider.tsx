@@ -46,7 +46,7 @@ export default function FeaturedSlider({ featuredPosts }: { featuredPosts: any[]
             </Link>
           </div>
 
-          <Link href={`/post/${post.slug?.current}`}>
+          <Link href={`/post/${post.slug?.current?.trim()}`}>
             <h2 className="text-xl sm:text-2xl lg:text-3xl font-black leading-snug mb-4 sm:mb-6 text-[#0B1739] brand-header tracking-tight hover:text-[#0878F9] transition-colors">
               {post.title}
             </h2>
@@ -58,7 +58,7 @@ export default function FeaturedSlider({ featuredPosts }: { featuredPosts: any[]
 
           <div className="flex items-center gap-4 group/btn mt-auto lg:mt-0">
             <Link
-              href={`/post/${post.slug?.current}`}
+              href={`/post/${post.slug?.current?.trim()}`}
               className="text-xs font-black text-[#0B1739] uppercase tracking-[0.2em] group-hover/btn:text-[#0878F9] transition-colors flex items-center gap-2"
             >
               Read Full Story

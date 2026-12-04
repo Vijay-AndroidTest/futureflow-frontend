@@ -52,7 +52,7 @@ export default function LoadMoreGrid({ initialPosts, featuredPosts = [], postsPe
 
               return (
                 <div key={post._id} className="group flex flex-col gap-6 sm:gap-8">
-                  <Link href={`/post/${post.slug?.current}`} className="aspect-video rounded-2xl sm:rounded-[2.5rem] overflow-hidden border border-slate-100 shadow-2xl transition-transform duration-700 group-hover:scale-[1.02] block bg-slate-900">
+                  <Link href={`/post/${post.slug?.current?.trim()}`} className="aspect-video rounded-2xl sm:rounded-[2.5rem] overflow-hidden border border-slate-100 shadow-2xl transition-transform duration-700 group-hover:scale-[1.02] block bg-slate-900">
                     {post.mainImage && (
                       <img
                         src={urlFor(post.mainImage).width(1280).height(720).url()}
@@ -67,7 +67,7 @@ export default function LoadMoreGrid({ initialPosts, featuredPosts = [], postsPe
                         {categoryTitle}
                       </Link>
                     </div>
-                    <Link href={`/post/${post.slug?.current}`}>
+                    <Link href={`/post/${post.slug?.current?.trim()}`}>
                       <h3 className="text-2xl sm:text-3xl font-black brand-header leading-snug text-[#0B1739] group-hover:text-[#0878F9] transition-colors mb-3 sm:mb-4">
                         {post.title}
                       </h3>
@@ -102,7 +102,7 @@ export default function LoadMoreGrid({ initialPosts, featuredPosts = [], postsPe
                 key={post._id}
                 className="group flex flex-col h-full bg-white rounded-2xl sm:rounded-3xl border border-slate-100 overflow-hidden hover:shadow-2xl hover:border-[#0878F9]/30 transition-all"
               >
-                <Link href={`/post/${post.slug?.current}`} className="aspect-video overflow-hidden bg-slate-100 block">
+                <Link href={`/post/${post.slug?.current?.trim()}`} className="aspect-video overflow-hidden bg-slate-100 block">
                   {post.mainImage && (
                     <img
                       src={urlFor(post.mainImage).width(800).height(450).url()}
@@ -117,7 +117,7 @@ export default function LoadMoreGrid({ initialPosts, featuredPosts = [], postsPe
                       {categoryTitle}
                     </Link>
                   </div>
-                  <Link href={`/post/${post.slug?.current}`}>
+                  <Link href={`/post/${post.slug?.current?.trim()}`}>
                     <h3 className="text-lg sm:text-xl font-black leading-snug text-[#0B1739] group-hover:text-[#0878F9] transition-colors mb-3 sm:mb-4 brand-header line-clamp-2">
                       {post.title}
                     </h3>

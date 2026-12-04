@@ -7,8 +7,8 @@ export default async function sitemap() {
 
   // 1. Fetch Posts
   const posts = await client.fetch(`*[_type == "post" && defined(slug.current)]{ "slug": slug.current, _updatedAt }`);
-  const postUrls = (posts || []).filter(post => post?.slug).map((post) => ({
-    url: `${baseUrl}/post/${post.slug}`,
+  const postUrls = (posts || []).filter(post => post?.slug?.trim()).map((post) => ({
+    url: `${baseUrl}/post/${post.slug.trim()}`,
     lastModified: new Date(post._updatedAt || new Date()),
     changeFrequency: 'weekly',
     priority: 0.8,

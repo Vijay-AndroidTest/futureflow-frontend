@@ -118,7 +118,7 @@ export default function SearchBar() {
                         {results.map((post) => (
                             <Link
                                 key={post._id}
-                                href={`/post/${post.slug?.current}`}
+                                href={`/post/${post.slug?.current?.trim()}`}
                                 onClick={() => setIsOpen(false)}
                                 className="group flex items-center gap-6"
                             >

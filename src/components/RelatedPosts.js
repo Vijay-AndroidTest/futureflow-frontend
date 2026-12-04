@@ -31,7 +31,7 @@ export default async function RelatedPosts({ currentSlug }) {
             key={post._id}
             className="group flex flex-col bg-white rounded-3xl border border-slate-100 overflow-hidden hover:shadow-xl hover:border-[#0878F9]/30 transition-all"
           >
-            <Link href={`/post/${post.slug?.current}`} className="aspect-video w-full overflow-hidden bg-slate-100 block">
+            <Link href={`/post/${post.slug?.current?.trim()}`} className="aspect-video w-full overflow-hidden bg-slate-100 block">
               {post.mainImage && (
                 <img
                   src={urlFor(post.mainImage).width(600).height(338).url()}
@@ -46,7 +46,7 @@ export default async function RelatedPosts({ currentSlug }) {
                   {categoryTitle}
                 </Link>
               </div>
-              <Link href={`/post/${post.slug?.current}`}>
+              <Link href={`/post/${post.slug?.current?.trim()}`}>
                 <h3 className="text-lg font-black leading-snug text-[#0B1739] group-hover:text-[#0878F9] transition-colors brand-header line-clamp-2">
                   {post.title}
                 </h3>

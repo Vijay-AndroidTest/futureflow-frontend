@@ -246,17 +246,37 @@ const myPortableTextComponents = {
   },
 };
 
+function getSlugLookup(slug) {
+  let decoded = slug || '';
+  try {
+    decoded = decodeURIComponent(decoded);
+  } catch {
+    // Keep original if malformed URI sequence
+  }
+  const cleanSlug = decoded.trim();
+  const candidates = Array.from(
+    new Set([slug, decoded, cleanSlug, ` ${cleanSlug}`, `${cleanSlug} `].filter(Boolean))
+  );
+  return { cleanSlug, candidates };
+}
+
 export async function generateStaticParams() {
   const posts = await client.fetch(`*[_type == "post" && defined(slug.current)]{ "slug": slug.current }`);
-  return (posts || []).filter(p => p?.slug).map((post) => ({
-    slug: post.slug,
-  }));
+  const allSlugs = new Set();
+  (posts || []).forEach((post) => {
+    if (!post?.slug) return;
+    const trimmed = post.slug.trim();
+    if (trimmed) allSlugs.add(trimmed);
+    if (post.slug !== trimmed) allSlugs.add(post.slug);
+  });
+  return Array.from(allSlugs).map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({ params }) {
   const { slug } = await params;
+  const { cleanSlug, candidates } = getSlugLookup(slug);
   const post = await client.fetch(
-    `*[_type == "post" && slug.current == $slug && defined(slug.current)][0]{
+    `*[_type == "post" && slug.current in $candidates && defined(slug.current)][0]{
       title,
       seoTitle,
       seoDescription,
@@ -266,7 +286,7 @@ export async function generateMetadata({ params }) {
       body,
       author->{ name }
     }`,
-    { slug }
+    { candidates }
   );
 
   const siteConfig = await client.fetch(`*[_type == "siteSettings"][0]{ siteName, defaultSeoTitle, defaultSeoDescription, ogImage, "ogImageUrl": ogImage.asset->url }`);
@@ -310,12 +330,12 @@ export async function generateMetadata({ params }) {
     title: metaTitle,
     description: metaDescription,
     alternates: {
-      canonical: `${baseUrl}/post/${slug}`,
+      canonical: `${baseUrl}/post/${cleanSlug}`,
     },
     openGraph: {
       title: metaTitle,
       description: metaDescription,
-      url: `${baseUrl}/post/${slug}`,
+      url: `${baseUrl}/post/${cleanSlug}`,
       type: 'article',
       publishedTime: post?.publishedAt,
       images: imageUrl ? [{
@@ -336,9 +356,10 @@ export async function generateMetadata({ params }) {
 
 export default async function PostPage({ params }) {
   const { slug } = await params;
+  const { cleanSlug, candidates } = getSlugLookup(slug);
 
   const post = await client.fetch(
-    `*[_type == "post" && slug.current == $slug && defined(slug.current)][0]{
+    `*[_type == "post" && slug.current in $candidates && defined(slug.current)][0]{
       title,
       body[]{
         ...,
@@ -374,7 +395,7 @@ export default async function PostPage({ params }) {
       "categories": categories[defined(@)]->{ title, slug },
       "category": category->{ title, slug }
     }`,
-    { slug: slug }
+    { candidates }
   );
 
   if (!post) {
@@ -384,7 +405,7 @@ export default async function PostPage({ params }) {
   const validCategories = (post.categories || []).filter(Boolean).filter(c => c?.title && c?.slug?.current);
   const category = validCategories[0] || (post.category?.title && post.category?.slug?.current ? post.category : null);
   const baseUrl = "https://futureflowai.in";
-  const postUrl = `${baseUrl}/post/${slug}`;
+  const postUrl = `${baseUrl}/post/${cleanSlug}`;
   const imageUrl = post.mainImage ? urlFor(post.mainImage).width(1200).height(630).url() : null;
 
   // Extract headings for Table of Contents
