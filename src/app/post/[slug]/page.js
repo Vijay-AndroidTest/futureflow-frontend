@@ -20,6 +20,71 @@ function slugify(text) {
     .replace(/\-\-+/g, '-');
 }
 
+function isPseudoHeadingCandidate(block) {
+  if (!block || block._type !== 'block' || block.style !== 'normal' || block.listItem) {
+    return false;
+  }
+  if (!Array.isArray(block.children) || block.children.length === 0) {
+    return false;
+  }
+  const nonEmptyChildren = block.children.filter((c) => (c?.text || '').trim().length > 0);
+  if (nonEmptyChildren.length === 0) return false;
+
+  const allBoldOnly = nonEmptyChildren.every(
+    (c) =>
+      Array.isArray(c.marks) &&
+      c.marks.includes('strong') &&
+      !c.marks.some((m) => m !== 'strong' && m !== 'em' && m !== 'underline')
+  );
+  if (!allBoldOnly) return false;
+
+  const text = block.children.map((c) => c?.text || '').join('').trim();
+  if (text.length < 5 || text.length > 110) return false;
+  if (/[.,;:!]$/.test(text)) return false;
+  if (!/^\d+\.\s+/.test(text) && /\.\s+[A-Z]/.test(text)) return false;
+
+  return true;
+}
+
+function normalizeBodyHeadings(body) {
+  if (!Array.isArray(body) || body.length === 0) return [];
+
+  const hasExplicitHeadings = body.some(
+    (b) => b?._type === 'block' && (b.style === 'h2' || b.style === 'h3')
+  );
+  if (hasExplicitHeadings) return body;
+
+  const candidateTexts = body
+    .filter(isPseudoHeadingCandidate)
+    .map((b) => b.children.map((c) => c?.text || '').join('').trim());
+
+  if (candidateTexts.length === 0) return body;
+
+  const unnumberedMajorCount = candidateTexts.filter(
+    (text) =>
+      !/^\d+\.\s+/.test(text) &&
+      !/^step\s+\d+\b/i.test(text) &&
+      !/^(final thoughts|conclusion\b)/i.test(text)
+  ).length;
+
+  return body.map((block) => {
+    if (!isPseudoHeadingCandidate(block)) return block;
+    const text = block.children.map((c) => c?.text || '').join('').trim();
+    const isStep = /^step\s+\d+\b/i.test(text);
+    const isNumbered = /^\d+\.\s+/.test(text);
+
+    const style =
+      (isStep && candidateTexts.length > 1) || (isNumbered && unnumberedMajorCount >= 2)
+        ? 'h3'
+        : 'h2';
+
+    return {
+      ...block,
+      style,
+    };
+  });
+}
+
 const myPortableTextComponents = {
   types: {
     image: ({ value }) => {
@@ -412,8 +477,10 @@ export default async function PostPage({ params }) {
   const postUrl = `${baseUrl}/post/${cleanSlug}`;
   const imageUrl = post.mainImage ? urlFor(post.mainImage).width(1200).height(630).url() : null;
 
+  const normalizedBody = normalizeBodyHeadings(post.body);
+
   // Extract headings for Table of Contents
-  const headings = (post.body || [])
+  const headings = normalizedBody
     .filter(block => block._type === 'block' && (block.style === 'h2' || block.style === 'h3'))
     .map(block => {
       const text = block.children?.map(c => c.text).join('') || '';
@@ -618,7 +685,7 @@ export default async function PostPage({ params }) {
         )}
 
         <div className="prose prose-lg max-w-none prose-slate">
-          <PortableText value={post.body} components={myPortableTextComponents} />
+          <PortableText value={normalizedBody} components={myPortableTextComponents} />
         </div>
 
         {/* In-Article Tool Bridge Card (Engineering as Marketing) */}
@@ -733,14 +800,19 @@ export default async function PostPage({ params }) {
         <div className="mt-20 pt-14 border-t border-slate-100">
             <h2 className="text-[10px] font-black uppercase tracking-[0.4em] text-[#0878F9] mb-10 text-center">You May Also Like</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <RelatedPosts currentSlug={slug} />
+                <RelatedPosts
+                  currentSlug={cleanSlug}
+                  categorySlugs={Array.from(new Set([...validCategories, category].filter(Boolean).map((c) => c.slug.current)))}
+                  tags={post.tags || []}
+                  currentTitle={post.title || ""}
+                />
             </div>
         </div>
 
         {/* Article Footer with Share Buttons */}
         <div className="mt-24 pt-14 border-t border-slate-100 text-center">
             <h2 className="text-[10px] font-black uppercase tracking-[0.4em] text-slate-400 mb-6">Share This Insight</h2>
-            <ShareButtons title={post.title} url={`https://futureflowai.in/post/${slug}`} />
+            <ShareButtons title={post.title} url={postUrl} />
         </div>
       </article>
     </main>
