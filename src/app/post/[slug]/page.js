@@ -105,22 +105,82 @@ const myPortableTextComponents = {
       </div>
     ),
     table: ({ value }) => {
-      if (!value?.rows) return null;
+      if (!value?.rows || value.rows.length === 0) return null;
+      const [headerRow, ...bodyRows] = value.rows;
+
+      const renderCellContent = (cell) => {
+        if (typeof cell !== 'string') return cell;
+        const normalized = cell.trim().toLowerCase();
+
+        if (normalized === 'yes' || normalized === 'required' || normalized === 'included') {
+          return (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-[#0878F9] border border-blue-200/80 whitespace-nowrap">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#0878F9]" aria-hidden="true" />
+              {cell.trim()}
+            </span>
+          );
+        }
+        if (normalized === 'no' || normalized === 'not required') {
+          return (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 whitespace-nowrap">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+              {cell.trim()}
+            </span>
+          );
+        }
+        if (normalized === 'generally no' || normalized === 'optional' || normalized === 'depends' || normalized === 'sometimes') {
+          return (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap">
+              <span className="h-1.5 w-1.5 rounded-full bg-slate-400" aria-hidden="true" />
+              {cell.trim()}
+            </span>
+          );
+        }
+        return cell;
+      };
+
       return (
-        <div className="overflow-x-auto my-12 shadow-2xl border border-slate-100 rounded-2xl">
-          <table className="min-w-full divide-y divide-slate-100 bg-white">
-            <tbody className="divide-y divide-slate-100">
-              {value.rows.map((row, i) => (
-                <tr key={row._key || i} className={i === 0 ? "bg-slate-50/50 font-black uppercase tracking-widest text-[10px]" : ""}>
-                  {row.cells?.map((cell, j) => (
-                    <td key={j} className="px-8 py-5 text-sm text-slate-700 border-r border-slate-50 last:border-r-0 font-medium">
-                      {cell}
-                    </td>
+        <div className="my-10 overflow-hidden rounded-2xl border border-slate-200 shadow-md bg-white">
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-slate-200 text-left">
+              {headerRow?.cells && (
+                <thead className="bg-[#0B1739] text-white">
+                  <tr>
+                    {headerRow.cells.map((cell, j) => (
+                      <th
+                        key={j}
+                        scope="col"
+                        className="px-4 sm:px-6 py-3.5 sm:py-4 text-[11px] font-black uppercase tracking-[0.15em] text-[#00C7E8] border-r border-white/10 last:border-r-0"
+                      >
+                        {cell}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+              )}
+              {bodyRows.length > 0 && (
+                <tbody className="divide-y divide-slate-100 bg-white">
+                  {bodyRows.map((row, i) => (
+                    <tr
+                      key={row._key || i}
+                      className="odd:bg-white even:bg-slate-50/70 hover:bg-blue-50/30 transition-colors"
+                    >
+                      {row.cells?.map((cell, j) => (
+                        <td
+                          key={j}
+                          className={`px-4 sm:px-6 py-3.5 sm:py-4 text-sm border-r border-slate-100 last:border-r-0 leading-relaxed ${
+                            j === 0 ? 'font-semibold text-[#0B1739]' : 'font-medium text-slate-600'
+                          }`}
+                        >
+                          {j === 0 ? cell : renderCellContent(cell)}
+                        </td>
+                      ))}
+                    </tr>
                   ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                </tbody>
+              )}
+            </table>
+          </div>
         </div>
       );
     },
