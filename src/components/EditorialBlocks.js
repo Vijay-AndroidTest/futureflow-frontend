@@ -232,7 +232,7 @@ export function AffiliateCard({ name, rating, pros, link, image, description }) 
       <div className="flex flex-col md:flex-row gap-10 items-center">
         {image && (
             <div className="w-32 h-32 flex-shrink-0 bg-slate-50 rounded-3xl border border-slate-100 p-4">
-                <img src={image} alt={name} className="w-full h-full object-contain" />
+                <img src={image} alt={name} loading="lazy" decoding="async" className="w-full h-full object-contain" />
             </div>
         )}
         <div className="flex-grow">

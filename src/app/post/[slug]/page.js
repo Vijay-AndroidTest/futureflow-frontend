@@ -72,6 +72,10 @@ const myPortableTextComponents = {
             <img
               src={urlFor(value.author.image).width(200).height(200).url()}
               alt={value.author.name || 'Article author profile photo'}
+              width={200}
+              height={200}
+              loading="lazy"
+              decoding="async"
               className="w-full h-full object-cover"
             />
           </div>
@@ -671,6 +675,10 @@ export default async function PostPage({ params }) {
                 <img
                   src={urlFor(post.author.image).width(200).height(200).url()}
                   alt={post.author.name || 'Article author profile photo'}
+                  width={200}
+                  height={200}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover"
                 />
               </div>

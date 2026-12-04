@@ -25,7 +25,8 @@ export default function FeaturedSlider({ featuredPosts }: { featuredPosts: any[]
               src={urlFor(post.mainImage).width(1400).fit('crop').auto('format').url()}
               className="w-full h-full object-cover transition-transform duration-700 group-hover/card:scale-105"
               alt={post.mainImage.alt || post.mainImage.caption || post.title || 'Featured article cover image'}
-              loading="eager"
+              loading="lazy"
+              decoding="async"
             />
           )}
           <div className="absolute top-4 left-4 sm:top-6 sm:left-6 z-10">

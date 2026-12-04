@@ -127,6 +127,10 @@ export default function SearchBar() {
                                         <img
                                             src={urlFor(post.mainImage).width(100).height(60).url()}
                                             alt={post.title}
+                                            width={100}
+                                            height={60}
+                                            loading="lazy"
+                                            decoding="async"
                                             className="w-full h-full object-cover group-hover:scale-110 transition-transform"
                                         />
                                     )}

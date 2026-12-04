@@ -269,7 +269,7 @@ export default async function RootLayout({ children }) {
                <div className="md:col-span-5">
                  <Link href="/" className="inline-block mb-6 md:mb-8">
                     {config?.logoDarkUrl || config?.logoUrl || config?.logo ? (
-                      <img src={config?.logoDarkUrl || config?.logoUrl || urlFor(config.logo).height(40).url()} alt={config?.siteName || "Logo"} width={160} height={40} className="h-10 w-auto object-contain" />
+                      <img src={config?.logoDarkUrl || config?.logoUrl || urlFor(config.logo).height(40).url()} alt={config?.siteName || "Logo"} width={160} height={40} loading="lazy" decoding="async" className="h-10 w-auto object-contain" />
                     ) : (
                       <span className="text-3xl font-black italic-header italic tracking-tighter uppercase block">
                           {config?.siteName?.toUpperCase().replace(/\bAI\b/g, '').trim() || "FUTUREFLOW"} <span className="text-[#0878F9]">AI</span>

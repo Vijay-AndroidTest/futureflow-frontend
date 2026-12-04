@@ -57,6 +57,10 @@ export default function LoadMoreGrid({ initialPosts, featuredPosts = [], postsPe
                       <img
                         src={urlFor(post.mainImage).width(1280).height(720).url()}
                         alt={post.mainImage.alt || post.mainImage.caption || post.title || 'Must read article image'}
+                        width={1280}
+                        height={720}
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover"
                       />
                     )}
@@ -107,6 +111,10 @@ export default function LoadMoreGrid({ initialPosts, featuredPosts = [], postsPe
                     <img
                       src={urlFor(post.mainImage).width(800).height(450).url()}
                       alt={post.mainImage.alt || post.mainImage.caption || post.title || 'Article thumbnail image'}
+                      width={800}
+                      height={450}
+                      loading="lazy"
+                      decoding="async"
                       className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
                     />
                   )}

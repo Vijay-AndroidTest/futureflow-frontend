@@ -36,6 +36,10 @@ export default async function RelatedPosts({ currentSlug }) {
                 <img
                   src={urlFor(post.mainImage).width(600).height(338).url()}
                   alt={post.mainImage.alt || post.mainImage.caption || post.title || 'Related article thumbnail'}
+                  width={600}
+                  height={338}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 />
               )}
