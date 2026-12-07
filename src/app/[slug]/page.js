@@ -93,17 +93,35 @@ export async function generateMetadata({ params }) {
   const page = await client.fetch(
     `*[_type == "page" && slug.current == $slug && defined(slug.current)][0]{
       title,
-      description
+      description,
+      body
     }`,
     { slug }
   );
 
   const siteConfig = await client.fetch(`*[_type == "siteSettings"][0]{ siteName }`);
   const baseUrl = "https://futureflowai.in";
+  let metaDescription = page?.description?.trim();
+  if (!metaDescription && Array.isArray(page?.body)) {
+    const introText = page.body
+      .filter(b => b._type === 'block' && b.style === 'normal' && Array.isArray(b.children))
+      .slice(0, 3)
+      .map(b => b.children.map(c => c.text).join('').trim())
+      .filter(Boolean)
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (introText.length > 30) {
+      metaDescription = introText.length > 155 ? introText.slice(0, 152) + '...' : introText;
+    }
+  }
+  if (!metaDescription && page?.title) {
+    metaDescription = `${page.title} — ${siteConfig?.siteName || "FutureFlow AI"} information, policies, and official resources.`;
+  }
 
   return {
     title: page?.title ? `${page.title} | ${siteConfig?.siteName || "FutureFlow AI"}` : siteConfig?.siteName,
-    description: page?.description,
+    description: metaDescription,
     alternates: {
       canonical: `${baseUrl}/${slug}`,
     },

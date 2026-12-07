@@ -374,19 +374,26 @@ export async function generateMetadata({ params }) {
     }
   }
 
-  // Extract from first paragraph if description is missing or generic
+  // Extract from intro paragraphs if description is missing or generic
   if (!metaDescription && Array.isArray(post?.body)) {
-    const firstParagraph = post.body.find(b => b._type === 'block' && b.style === 'normal' && Array.isArray(b.children));
-    if (firstParagraph) {
-      const text = firstParagraph.children.map(c => c.text).join('').trim();
-      if (text.length > 30) {
-        metaDescription = text.length > 155 ? text.slice(0, 152) + '...' : text;
-      }
+    const introText = post.body
+      .filter(b => b._type === 'block' && b.style === 'normal' && !b.listItem && Array.isArray(b.children))
+      .slice(0, 4)
+      .map(b => b.children.map(c => c.text).join('').trim())
+      .filter(Boolean)
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (introText.length > 30) {
+      metaDescription = introText.length > 155 ? introText.slice(0, 152) + '...' : introText;
     }
   }
 
   if (!metaDescription) {
-    metaDescription = post?.description || siteConfig?.defaultSeoDescription || "Practical SEO guides and digital marketing strategies.";
+    metaDescription = post?.description
+      || (post?.title ? `Read ${post.title} on FutureFlow AI — practical digital marketing, SEO, and AI search insights.` : null)
+      || siteConfig?.defaultSeoDescription
+      || "Practical SEO guides and digital marketing strategies.";
   }
 
   const imageUrl = post?.mainImage

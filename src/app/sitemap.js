@@ -42,20 +42,23 @@ export default async function sitemap() {
     priority: 0.6,
   }));
 
-  // 4. Static Pages (Homepage)
-  const routes = ["", "/post", "/category"].map((route) => ({
+  // 4. Static Pages & CMS Pages (only valid 200 OK routes on futureflowai.in)
+  const pages = await client.fetch(`*[_type == "page" && defined(slug.current)]{ "slug": slug.current, _updatedAt }`);
+  const cmsPageUrls = (pages || [])
+    .filter(p => p?.slug && !p.slug.includes('aura') && !p.slug.includes('safereply'))
+    .map((p) => ({
+      url: `${baseUrl}/${p.slug}`,
+      lastModified: new Date(p._updatedAt || new Date()),
+      changeFrequency: 'monthly',
+      priority: 0.4,
+    }));
+
+  const routes = ["", "/post"].map((route) => ({
     url: route === "" ? `${baseUrl}/` : `${baseUrl}${route}`,
     lastModified: new Date(),
     changeFrequency: 'daily',
     priority: 1.0,
   }));
 
-  const seoService = {
-    url: "https://seo.futureflowai.in",
-    lastModified: new Date(),
-    changeFrequency: 'monthly',
-    priority: 0.9,
-  };
-
-  return [...routes, seoService, ...postUrls, ...categoryUrls, ...tagUrls];
+  return [...routes, ...postUrls, ...categoryUrls, ...tagUrls, ...cmsPageUrls];
 }

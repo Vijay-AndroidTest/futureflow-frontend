@@ -12,6 +12,36 @@ export async function generateStaticParams() {
   }));
 }
 
+export async function generateMetadata({ params }) {
+  const { slug } = await params;
+  const data = await client.fetch(
+    `*[_type == "category" && slug.current == $slug && defined(slug.current)][0]{
+      title,
+      description
+    }`,
+    { slug }
+  );
+  const siteConfig = await client.fetch(`*[_type == "siteSettings"][0]{ siteName }`);
+  const baseUrl = "https://futureflowai.in";
+  const categoryTitle = data?.title || slug.replace(/-/g, ' ');
+  const description = data?.description?.trim()
+    || `Explore practical ${categoryTitle} guides, strategies, tutorials, and actionable insights on ${siteConfig?.siteName || "FutureFlow AI"}.`;
+
+  return {
+    title: `${categoryTitle} Guides & Insights`,
+    description,
+    alternates: {
+      canonical: `${baseUrl}/category/${slug}`,
+    },
+    openGraph: {
+      title: `${categoryTitle} | ${siteConfig?.siteName || "FutureFlow AI"}`,
+      description,
+      url: `${baseUrl}/category/${slug}`,
+      type: 'website',
+    },
+  };
+}
+
 export default async function CategoryPage({ params }) {
   const { slug } = await params;
 
