@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 // 1. Callout Box (Strategy / Key Takeaways Box)
 export function CalloutBox({ type = 'takeaway', title, text }) {
@@ -226,7 +226,7 @@ export function AffiliateCard({ name, rating, pros, link, image, description }) 
   return (
     <div className="my-12 bg-white rounded-[2.5rem] border-2 border-slate-100 p-8 md:p-12 shadow-xl hover:border-[#0878F9] transition-all relative overflow-hidden group">
       <div className="absolute top-0 right-0 bg-[#0878F9] text-white px-6 py-2 text-[10px] font-black uppercase tracking-widest rounded-bl-2xl">
-        Editor's Choice
+        Editor&apos;s Choice
       </div>
 
       <div className="flex flex-col md:flex-row gap-10 items-center">
@@ -263,5 +263,279 @@ export function AffiliateCard({ name, rating, pros, link, image, description }) 
         </div>
       </div>
     </div>
+  );
+}
+
+// 5. Hybrid Social / Media Embed (URL Auto-Detect + Raw Embed Code)
+function detectEmbedPlatform(url = '', explicitPlatform = 'auto') {
+  if (explicitPlatform && explicitPlatform !== 'auto') return explicitPlatform;
+  const lower = url.toLowerCase();
+  if (lower.includes('youtube.com') || lower.includes('youtu.be')) return 'youtube';
+  if (lower.includes('twitter.com') || lower.includes('x.com')) return 'twitter';
+  if (lower.includes('instagram.com')) return 'instagram';
+  if (lower.includes('facebook.com') || lower.includes('fb.watch')) return 'facebook';
+  if (lower.includes('linkedin.com')) return 'linkedin';
+  if (lower.includes('tiktok.com')) return 'tiktok';
+  return 'custom';
+}
+
+function getYouTubeId(url = '') {
+  try {
+    const u = new URL(url);
+    if (u.hostname.includes('youtu.be')) return u.pathname.slice(1).split('/')[0];
+    if (u.pathname.includes('/shorts/')) return u.pathname.split('/shorts/')[1]?.split('/')[0];
+    if (u.pathname.includes('/embed/')) return u.pathname.split('/embed/')[1]?.split('/')[0];
+    if (u.pathname.includes('/live/')) return u.pathname.split('/live/')[1]?.split('/')[0];
+    return u.searchParams.get('v');
+  } catch {
+    return null;
+  }
+}
+
+function getTikTokId(url = '') {
+  const match = url.match(/\/video\/(\d+)/);
+  return match ? match[1] : null;
+}
+
+function loadExternalScript(src, onLoad) {
+  const existing = document.querySelector(`script[src="${src}"]`);
+  if (existing) {
+    if (existing.dataset.loaded === 'true') {
+      if (onLoad) onLoad();
+    } else if (onLoad) {
+      existing.addEventListener('load', onLoad, { once: true });
+    }
+    return;
+  }
+  const script = document.createElement('script');
+  script.src = src;
+  script.async = true;
+  script.charset = 'utf-8';
+  script.addEventListener('load', () => {
+    script.dataset.loaded = 'true';
+    if (onLoad) onLoad();
+  });
+  document.body.appendChild(script);
+}
+
+export function SocialEmbed({ platform = 'auto', url, embedCode, caption }) {
+  const wrapperRef = useRef(null);
+  const customContainerRef = useRef(null);
+  const [isVisible, setIsVisible] = useState(false);
+
+  const hasCustomCode = Boolean(embedCode && embedCode.trim().length > 0);
+  const detected = url ? detectEmbedPlatform(url, platform) : 'custom';
+
+  useEffect(() => {
+    if (!hasCustomCode && !url) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      const timer = setTimeout(() => setIsVisible(true), 0);
+      return () => clearTimeout(timer);
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setIsVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '250px' }
+    );
+    if (wrapperRef.current) observer.observe(wrapperRef.current);
+    return () => observer.disconnect();
+  }, [hasCustomCode, url]);
+
+  // Execute custom HTML embed code & re-initialize scripts safely
+  useEffect(() => {
+    if (!isVisible || !hasCustomCode || !customContainerRef.current) return;
+
+    const container = customContainerRef.current;
+    container.innerHTML = embedCode;
+
+    // React/innerHTML does not execute <script> tags automatically; recreate them
+    const scripts = Array.from(container.querySelectorAll('script'));
+    scripts.forEach((oldScript) => {
+      const newScript = document.createElement('script');
+      Array.from(oldScript.attributes).forEach((attr) =>
+        newScript.setAttribute(attr.name, attr.value)
+      );
+      if (oldScript.innerHTML) {
+        newScript.appendChild(document.createTextNode(oldScript.innerHTML));
+      }
+      oldScript.parentNode?.replaceChild(newScript, oldScript);
+    });
+
+    // Re-parse if official SDKs are already loaded on the page
+    if (window.twttr?.widgets?.load) window.twttr.widgets.load(container);
+    if (window.instgrm?.Embeds?.process) window.instgrm.Embeds.process();
+    if (window.FB?.XFBML?.parse) window.FB.XFBML.parse(container);
+  }, [isVisible, hasCustomCode, embedCode]);
+
+  // Load official widget scripts for URL-based embeds
+  useEffect(() => {
+    if (!isVisible || hasCustomCode || !url) return;
+
+    if (detected === 'twitter') {
+      loadExternalScript('https://platform.twitter.com/widgets.js', () => {
+        if (window.twttr?.widgets?.load && wrapperRef.current) {
+          window.twttr.widgets.load(wrapperRef.current);
+        }
+      });
+    } else if (detected === 'instagram') {
+      loadExternalScript('https://www.instagram.com/embed.js', () => {
+        if (window.instgrm?.Embeds?.process) {
+          window.instgrm.Embeds.process();
+        }
+      });
+    } else if (detected === 'tiktok') {
+      loadExternalScript('https://www.tiktok.com/embed.js', () => {
+        if (window.tiktokEmbed?.lib?.render && wrapperRef.current) {
+          const el = wrapperRef.current.querySelector('.tiktok-embed');
+          if (el) window.tiktokEmbed.lib.render([el]);
+        }
+      });
+    }
+  }, [isVisible, hasCustomCode, url, detected]);
+
+  if (!hasCustomCode && !url) return null;
+
+  const renderUrlEmbed = () => {
+    if (!url) return null;
+
+    if (detected === 'youtube') {
+      const videoId = getYouTubeId(url);
+      if (videoId) {
+        return (
+          <div className="relative w-full aspect-video rounded-2xl overflow-hidden shadow-lg bg-slate-900">
+            <iframe
+              src={`https://www.youtube-nocookie.com/embed/${videoId}`}
+              title={caption || 'YouTube video embed'}
+              className="w-full h-full border-0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+              loading="lazy"
+            />
+          </div>
+        );
+      }
+    }
+
+    if (detected === 'twitter') {
+      const normalizedUrl = url.replace(/^https?:\/\/(www\.)?x\.com\//i, 'https://twitter.com/');
+      return (
+        <div className="flex justify-center w-full overflow-hidden">
+          <blockquote className="twitter-tweet" data-dnt="true">
+            <a href={normalizedUrl} target="_blank" rel="noopener noreferrer">
+              View post on X: {url}
+            </a>
+          </blockquote>
+        </div>
+      );
+    }
+
+    if (detected === 'instagram') {
+      const cleanUrl = url.split('?')[0].replace(/\/?$/, '/');
+      return (
+        <div className="flex justify-center w-full overflow-hidden">
+          <blockquote
+            className="instagram-media w-full max-w-[540px]"
+            data-instgrm-permalink={cleanUrl}
+            data-instgrm-version="14"
+          >
+            <a href={cleanUrl} target="_blank" rel="noopener noreferrer">
+              View post on Instagram
+            </a>
+          </blockquote>
+        </div>
+      );
+    }
+
+    if (detected === 'facebook') {
+      const isVideo = url.includes('/videos/') || url.includes('/reel/') || url.includes('fb.watch');
+      const pluginEndpoint = isVideo ? 'video.php' : 'post.php';
+      const pluginSrc = `https://www.facebook.com/plugins/${pluginEndpoint}?href=${encodeURIComponent(url)}&show_text=true&width=500`;
+      return (
+        <div className="flex justify-center w-full overflow-x-auto">
+          <iframe
+            src={pluginSrc}
+            title={caption || 'Facebook embed'}
+            className="w-full max-w-[500px] min-h-[380px] border-0 rounded-xl bg-white shadow-sm"
+            scrolling="no"
+            allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share"
+            allowFullScreen
+            loading="lazy"
+          />
+        </div>
+      );
+    }
+
+    if (detected === 'tiktok') {
+      const videoId = getTikTokId(url);
+      return (
+        <div className="flex justify-center w-full overflow-hidden">
+          <blockquote
+            className="tiktok-embed"
+            cite={url}
+            data-video-id={videoId || undefined}
+            style={{ maxWidth: '605px', minWidth: '325px' }}
+          >
+            <section>
+              <a href={url} target="_blank" rel="noopener noreferrer">
+                View video on TikTok
+              </a>
+            </section>
+          </blockquote>
+        </div>
+      );
+    }
+
+    if (detected === 'linkedin' && url.includes('/embed/')) {
+      return (
+        <div className="flex justify-center w-full">
+          <iframe
+            src={url}
+            title={caption || 'LinkedIn embed'}
+            className="w-full max-w-[550px] min-h-[450px] border-0 rounded-xl bg-white shadow-sm"
+            allowFullScreen
+            loading="lazy"
+          />
+        </div>
+      );
+    }
+
+    return (
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="block p-5 rounded-2xl border border-slate-200 bg-slate-50 hover:border-[#0878F9] transition-colors text-sm font-bold text-[#0878F9] break-all"
+      >
+        View Embedded Content ↗ ({url})
+      </a>
+    );
+  };
+
+  return (
+    <figure ref={wrapperRef} className="my-10 w-full flex flex-col items-center">
+      <div className="w-full max-w-2xl mx-auto">
+        {!isVisible ? (
+          <div className="w-full h-48 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-center text-xs font-bold uppercase tracking-widest text-slate-400">
+            Loading embed...
+          </div>
+        ) : hasCustomCode ? (
+          <div
+            ref={customContainerRef}
+            className="w-full flex justify-center overflow-x-auto [&_iframe]:max-w-full [&_iframe]:rounded-xl"
+          />
+        ) : (
+          renderUrlEmbed()
+        )}
+      </div>
+      {caption && (
+        <figcaption className="mt-3 text-center text-xs font-bold text-slate-400 uppercase tracking-widest">
+          {caption}
+        </figcaption>
+      )}
+    </figure>
   );
 }

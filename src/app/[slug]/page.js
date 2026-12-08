@@ -3,7 +3,7 @@ import { client } from "../../sanity/client";
 import { PortableText } from "@portabletext/react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalloutBox, CustomTable, StatCallout, FaqSection, PromptBox, AffiliateCard } from "../../components/EditorialBlocks";
+import { CalloutBox, CustomTable, StatCallout, FaqSection, PromptBox, AffiliateCard, SocialEmbed } from "../../components/EditorialBlocks";
 
 const myPortableTextComponents = {
   types: {
@@ -36,6 +36,14 @@ const myPortableTextComponents = {
     ),
     faqSection: ({ value }) => (
       <FaqSection title={value.title} faqs={value.faqs} />
+    ),
+    socialEmbed: ({ value }) => (
+      <SocialEmbed
+        platform={value.platform}
+        url={value.url}
+        embedCode={value.embedCode}
+        caption={value.caption}
+      />
     ),
     promptBox: ({ value }) => (
       <PromptBox prompt={value.prompt} title={value.title} />

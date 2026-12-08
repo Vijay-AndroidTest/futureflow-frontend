@@ -4,7 +4,7 @@ import { PortableText } from "@portabletext/react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import ShareButtons from "../../../components/ShareButtons";
-import { CalloutBox, CustomTable, StatCallout, FaqSection, PromptBox, AffiliateCard } from "../../../components/EditorialBlocks";
+import { CalloutBox, CustomTable, StatCallout, FaqSection, PromptBox, AffiliateCard, SocialEmbed } from "../../../components/EditorialBlocks";
 import RelatedPosts from "../../../components/RelatedPosts";
 import TableOfContents from "../../../components/TableOfContents";
 import GrowthNewsletterCard from "../../../components/GrowthNewsletterCard";
@@ -116,6 +116,14 @@ const myPortableTextComponents = {
     ),
     faqSection: ({ value }) => (
       <FaqSection title={value.title} faqs={value.faqs} />
+    ),
+    socialEmbed: ({ value }) => (
+      <SocialEmbed
+        platform={value.platform}
+        url={value.url}
+        embedCode={value.embedCode}
+        caption={value.caption}
+      />
     ),
     promptBox: ({ value }) => (
       <PromptBox prompt={value.prompt} title={value.title} />
