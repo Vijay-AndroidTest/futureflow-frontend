@@ -83,7 +83,7 @@ export async function generateMetadata() {
 
 export default async function RootLayout({ children }) {
   // Fetch Singletons and Categories
-  const categories = await client.fetch(`*[_type == "category" && defined(slug.current) && defined(title)] | order(title asc) { title, slug }`);
+  const categories = await client.fetch(`*[_type == "category" && !(_id in path("drafts.**")) && defined(slug.current) && defined(title)] | order(title asc) { title, slug }`);
   const nav = await client.fetch(`*[_type == "navigationSettings"][0]`, {}, { next: { revalidate: 60 } });
   const config = await client.fetch(`*[_type == "siteSettings"][0]{
     siteName,
@@ -203,52 +203,41 @@ export default async function RootLayout({ children }) {
 
         {/* Main Navigation */}
         <nav className="sticky top-0 z-50 bg-white border-b border-slate-100 h-20 flex items-center">
-          <div className="max-w-7xl mx-auto px-6 w-full flex items-center justify-between">
+          <div className="max-w-7xl mx-auto px-6 w-full flex items-center justify-between gap-4">
             {/* Logo */}
-            <Link href="/" className="flex items-center gap-3 group">
+            <Link href="/" className="flex items-center gap-3 group shrink-0">
               {config?.logoUrl || config?.logo ? (
-                <img src={config?.logoUrl || urlFor(config.logo).height(40).url()} alt={config?.siteName || "Logo"} width={160} height={40} className="h-10 w-auto object-contain" />
+                <img src={config?.logoUrl || urlFor(config.logo).height(40).url()} alt={config?.siteName || "Logo"} width={160} height={40} className="h-9 xl:h-10 w-auto object-contain" />
               ) : (
-                <span className="text-lg font-black tracking-tighter text-slate-900 uppercase italic">
+                <span className="text-lg font-black tracking-tighter text-slate-900 uppercase italic whitespace-nowrap">
                   {config?.siteName?.toUpperCase().replace(/\bAI\b/g, '').trim() || "FUTUREFLOW"} <span className="text-[#0878F9]">AI</span>
                 </span>
               )}
             </Link>
 
             {/* Desktop Menu */}
-            <div className="hidden lg:flex items-center gap-10">
+            <div className="hidden lg:flex items-center gap-5 xl:gap-7">
               {nav?.navItems?.map((item, idx) => (
-                <div key={idx} className="relative group/menu">
-                  <Link href={item.link || "#"} className="text-[10px] font-black text-slate-400 hover:text-slate-900 uppercase tracking-[0.2em] transition-all flex items-center gap-1">
+                <div key={idx} className="relative group/menu shrink-0">
+                  <Link href={item.link || "#"} className="text-[10px] font-black text-slate-500 hover:text-slate-900 uppercase tracking-[0.14em] xl:tracking-[0.18em] transition-all flex items-center gap-1 whitespace-nowrap">
                     {item.label}
-                    {item.dropdown && item.dropdown.length > 0 && (
-                      <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M19 9l-7 7-7-7"></path></svg>
-                    )}
                   </Link>
-
-                  {/* Dropdown Menu */}
-                  {item.dropdown && item.dropdown.length > 0 && (
-                    <div className="absolute top-full left-0 pt-4 hidden group-hover/menu:block min-w-[200px] z-50">
-                      <div className="bg-white border border-slate-100 shadow-2xl rounded-xl p-4 flex flex-col gap-3">
-                        {item.dropdown.map((sub, sIdx) => (
-                          <Link key={sIdx} href={sub.link || "#"} className="text-[10px] font-bold text-slate-400 hover:text-[#0878F9] uppercase tracking-widest transition-colors block py-1">
-                            {sub.label}
-                          </Link>
-                        ))}
-                      </div>
-                    </div>
-                  )}
                 </div>
               ))}
 
               {nav?.ctaLabel && (
-                <Link href={nav.ctaLink || "#"} className="bg-[#0878F9] text-[#ffffff] px-6 py-2.5 rounded-lg text-[10px] font-black hover:bg-[#0660c8] transition-all shadow-lg shadow-blue-500/20 uppercase tracking-[0.2em]">
+                <Link
+                  href={nav.ctaLink || "#"}
+                  target={nav.ctaLink?.startsWith("http") ? "_blank" : undefined}
+                  rel={nav.ctaLink?.startsWith("http") ? "noopener noreferrer" : undefined}
+                  className="bg-[#0878F9] text-[#ffffff] px-4 py-2 xl:px-5 xl:py-2.5 rounded-lg text-[10px] font-black hover:bg-[#0660c8] transition-all shadow-lg shadow-blue-500/20 uppercase tracking-[0.16em] whitespace-nowrap shrink-0"
+                >
                   {nav.ctaLabel}
                 </Link>
               )}
             </div>
 
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-4 shrink-0">
               <SearchBar />
               {/* Mobile Menu */}
               <MobileMenu nav={nav} categories={categories} />
@@ -320,8 +309,8 @@ export default async function RootLayout({ children }) {
                   <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-slate-500 mb-10">Organization</h4>
                   <ul className="space-y-4">
                     <li>
-                      <Link href="https://seo.futureflowai.in/" target="_blank" className="text-xs font-bold text-[#00C7E8] hover:text-[#0878F9] transition-colors uppercase tracking-widest flex items-center gap-2">
-                          SEO Audit Tool <span className="text-[10px]">↗</span>
+                      <Link href="https://seo.futureflowai.in/" target="_blank" rel="noopener noreferrer" className="text-xs font-bold text-[#00C7E8] hover:text-[#0878F9] transition-colors uppercase tracking-widest flex items-center gap-2">
+                          Free SEO Tools <span className="text-[10px]">↗</span>
                       </Link>
                     </li>
                     {config?.footerLinks?.map((link, idx) => (

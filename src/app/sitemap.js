@@ -5,8 +5,8 @@ export const dynamic = "force-static";
 export default async function sitemap() {
   const baseUrl = "https://futureflowai.in";
 
-  // 1. Fetch Posts
-  const posts = await client.fetch(`*[_type == "post" && defined(slug.current)]{ "slug": slug.current, _updatedAt }`);
+  // 1. Fetch Posts (exclude drafts)
+  const posts = await client.fetch(`*[_type == "post" && !(_id in path("drafts.**")) && defined(slug.current)]{ "slug": slug.current, _updatedAt }`);
   const postUrls = (posts || []).filter(post => post?.slug?.trim()).map((post) => ({
     url: `${baseUrl}/post/${post.slug.trim()}`,
     lastModified: new Date(post._updatedAt || new Date()),
@@ -14,8 +14,8 @@ export default async function sitemap() {
     priority: 0.8,
   }));
 
-  // 2. Fetch Categories
-  const categories = await client.fetch(`*[_type == "category" && defined(slug.current)]{ "slug": slug.current, _updatedAt }`);
+  // 2. Fetch Categories (exclude drafts)
+  const categories = await client.fetch(`*[_type == "category" && !(_id in path("drafts.**")) && defined(slug.current)]{ "slug": slug.current, _updatedAt }`);
   const categoryUrls = (categories || []).filter(cat => cat?.slug).map((cat) => ({
     url: `${baseUrl}/category/${cat.slug}`,
     lastModified: new Date(cat._updatedAt || new Date()),
@@ -23,8 +23,8 @@ export default async function sitemap() {
     priority: 0.5,
   }));
 
-  // 3. Fetch Dynamic Tag Slugs
-  const taggedPosts = await client.fetch(`*[_type == "post" && defined(tags)]{ "tags": tags, _updatedAt }`);
+  // 3. Fetch Dynamic Tag Slugs (exclude drafts)
+  const taggedPosts = await client.fetch(`*[_type == "post" && !(_id in path("drafts.**")) && defined(slug.current) && defined(tags)]{ "tags": tags, _updatedAt }`);
   const tagSlugs = new Set();
   (taggedPosts || []).forEach(post => {
     (post.tags || []).forEach((tag) => {
@@ -43,7 +43,7 @@ export default async function sitemap() {
   }));
 
   // 4. Static Pages & CMS Pages (only valid 200 OK routes on futureflowai.in)
-  const pages = await client.fetch(`*[_type == "page" && defined(slug.current)]{ "slug": slug.current, _updatedAt }`);
+  const pages = await client.fetch(`*[_type == "page" && !(_id in path("drafts.**")) && defined(slug.current)]{ "slug": slug.current, _updatedAt }`);
   const cmsPageUrls = (pages || [])
     .filter(p => p?.slug && !p.slug.includes('aura') && !p.slug.includes('safereply'))
     .map((p) => ({

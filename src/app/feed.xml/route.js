@@ -3,7 +3,7 @@ import { client } from "../../sanity/client";
 export const dynamic = "force-static";
 
 export async function GET() {
-  const posts = await client.fetch(`*[_type == "post"] | order(publishedAt desc)[0...20] {
+  const posts = await client.fetch(`*[_type == "post" && !(_id in path("drafts.**")) && defined(slug.current)] | order(publishedAt desc)[0...20] {
     title,
     "slug": slug.current,
     description,

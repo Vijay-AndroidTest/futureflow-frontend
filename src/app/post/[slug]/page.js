@@ -2,7 +2,7 @@ import { urlFor } from "../../../sanity/imageBuilder";
 import { client } from "../../../sanity/client";       
 import { PortableText } from "@portabletext/react";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import ShareButtons from "../../../components/ShareButtons";
 import { CalloutBox, CustomTable, StatCallout, FaqSection, PromptBox, AffiliateCard, SocialEmbed } from "../../../components/EditorialBlocks";
 import RelatedPosts from "../../../components/RelatedPosts";
@@ -338,7 +338,7 @@ function getSlugLookup(slug) {
 }
 
 export async function generateStaticParams() {
-  const posts = await client.fetch(`*[_type == "post" && defined(slug.current)]{ "slug": slug.current }`);
+  const posts = await client.fetch(`*[_type == "post" && !(_id in path("drafts.**")) && defined(slug.current)]{ "slug": slug.current }`);
   const allSlugs = new Set();
   (posts || []).forEach((post) => {
     if (!post?.slug) return;
@@ -353,7 +353,7 @@ export async function generateMetadata({ params }) {
   const { slug } = await params;
   const { cleanSlug, candidates } = getSlugLookup(slug);
   const post = await client.fetch(
-    `*[_type == "post" && slug.current in $candidates && defined(slug.current)][0]{
+    `*[_type == "post" && !(_id in path("drafts.**")) && slug.current in $candidates && defined(slug.current)][0]{
       title,
       seoTitle,
       seoDescription,
@@ -365,6 +365,16 @@ export async function generateMetadata({ params }) {
     }`,
     { candidates }
   );
+
+  if (!post) {
+    return {
+      title: 'Article Not Found',
+      robots: {
+        index: false,
+        follow: false,
+      },
+    };
+  }
 
   const siteConfig = await client.fetch(`*[_type == "siteSettings"][0]{ siteName, defaultSeoTitle, defaultSeoDescription, ogImage, "ogImageUrl": ogImage.asset->url }`);
   const baseUrl = "https://futureflowai.in";
@@ -443,7 +453,7 @@ export default async function PostPage({ params }) {
   const { cleanSlug, candidates } = getSlugLookup(slug);
 
   const post = await client.fetch(
-    `*[_type == "post" && slug.current in $candidates && defined(slug.current)][0]{
+    `*[_type == "post" && !(_id in path("drafts.**")) && slug.current in $candidates && defined(slug.current)][0]{
       title,
       body[]{
         ...,
@@ -483,7 +493,7 @@ export default async function PostPage({ params }) {
   );
 
   if (!post) {
-    redirect('/');
+    notFound();
   }
 
   const validCategories = (post.categories || []).filter(Boolean).filter(c => c?.title && c?.slug?.current);

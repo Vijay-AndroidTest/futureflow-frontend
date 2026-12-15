@@ -18,7 +18,7 @@ export async function generateMetadata() {
 
 export default async function PostIndex() {
   const data = await client.fetch(`{
-    "posts": *[_type == "post"] | order(publishedAt desc) {
+    "posts": *[_type == "post" && !(_id in path("drafts.**")) && defined(slug.current)] | order(publishedAt desc) {
       _id,
       title,
       slug,

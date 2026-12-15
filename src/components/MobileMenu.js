@@ -105,22 +105,14 @@ export default function MobileMenu({ nav, categories }) {
             {/* CTA */}
             <div className="mt-auto pt-8 pb-8 flex flex-col gap-3">
               <Link
-                href="https://seo.futureflowai.in/"
-                target="_blank"
+                href={nav?.ctaLink || "https://seo.futureflowai.in/"}
+                target={(nav?.ctaLink || "https://seo.futureflowai.in/").startsWith("http") ? "_blank" : undefined}
+                rel={(nav?.ctaLink || "https://seo.futureflowai.in/").startsWith("http") ? "noopener noreferrer" : undefined}
                 onClick={() => setIsOpen(false)}
-                className="block w-full bg-[#0B1739] text-white text-center py-4 rounded-2xl font-black text-xs uppercase tracking-[0.2em] shadow-xl border border-white/10 active:scale-[0.98] transition-transform"
+                className="block w-full bg-[#0878F9] text-white text-center py-4 rounded-2xl font-black text-xs uppercase tracking-[0.2em] shadow-xl shadow-blue-500/20 active:scale-[0.98] transition-transform"
               >
-                Free SEO Audit ↗
+                {nav?.ctaLabel || "Free SEO Tools"} ↗
               </Link>
-              {nav?.ctaLabel && (
-                <Link
-                  href={nav.ctaLink || "#"}
-                  onClick={() => setIsOpen(false)}
-                  className="block w-full bg-[#0878F9] text-white text-center py-4 rounded-2xl font-black text-xs uppercase tracking-[0.2em] shadow-xl shadow-blue-500/20 active:scale-[0.98] transition-transform"
-                >
-                  {nav.ctaLabel}
-                </Link>
-              )}
             </div>
           </div>
         </div>

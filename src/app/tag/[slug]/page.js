@@ -5,7 +5,7 @@ import LoadMoreGrid from "../../../components/LoadMoreGrid";
 import { Suspense } from "react";
 
 export async function generateStaticParams() {
-  const posts = await client.fetch(`*[_type == "post" && defined(tags)]{ "tags": tags }`);
+  const posts = await client.fetch(`*[_type == "post" && !(_id in path("drafts.**")) && defined(slug.current) && defined(tags)]{ "tags": tags }`);
   const tagSlugs = new Set();
   (posts || []).forEach(post => {
     (post.tags || []).forEach((tag) => {
@@ -44,7 +44,7 @@ export default async function TagPage({ params }) {
 
   // Fetch posts where tag array contains matching string (case-insensitive)
   const posts = await client.fetch(
-    `*[_type == "post" && defined(slug.current) && count((tags[])[lower(@) match lower($rawTag)]) > 0] | order(publishedAt desc) {
+    `*[_type == "post" && !(_id in path("drafts.**")) && defined(slug.current) && count((tags[])[lower(@) match lower($rawTag)]) > 0] | order(publishedAt desc) {
       _id,
       title,
       slug,

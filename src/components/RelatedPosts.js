@@ -13,7 +13,7 @@ const STOP_WORDS = new Set([
 let cachedPostsPromise = null;
 
 async function getAllCandidatePosts() {
-  const query = `*[_type == "post" && defined(slug.current)] | order(publishedAt desc) {
+  const query = `*[_type == "post" && !(_id in path("drafts.**")) && defined(slug.current)] | order(publishedAt desc) {
     _id,
     title,
     slug,

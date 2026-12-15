@@ -2,7 +2,7 @@ import { client } from "../../../sanity/client";
 import Link from "next/link";
 
 export async function generateStaticParams() {
-  const posts = await client.fetch(`*[_type == "post" && defined(slug.current)]{ "slug": slug.current }`);
+  const posts = await client.fetch(`*[_type == "post" && !(_id in path("drafts.**")) && defined(slug.current)]{ "slug": slug.current }`);
   const slugs = new Set((posts || []).map(p => p?.slug?.trim()).filter(Boolean));
   return Array.from(slugs).map((slug) => ({ slug }));
 }

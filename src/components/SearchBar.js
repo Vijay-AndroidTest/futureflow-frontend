@@ -24,7 +24,7 @@ export default function SearchBar() {
       setLoading(true);
       try {
         const data = await client.fetch(
-          `*[_type == "post" && title match $query + "*"] | order(publishedAt desc)[0...5] {
+          `*[_type == "post" && !(_id in path("drafts.**")) && defined(slug.current) && title match $query + "*"] | order(publishedAt desc)[0...5] {
             _id,
             title,
             slug,

@@ -1,12 +1,12 @@
 import { client } from "../../../sanity/client";
 import { urlFor } from "../../../sanity/imageBuilder";
 import Link from "next/link";
-import { redirect, notFound } from "next/navigation";
+import { notFound } from "next/navigation";
 import LoadMoreGrid from "../../../components/LoadMoreGrid";
 import { Suspense } from "react";
 
 export async function generateStaticParams() {
-  const categories = await client.fetch(`*[_type == "category" && defined(slug.current)]{ "slug": slug.current }`);
+  const categories = await client.fetch(`*[_type == "category" && !(_id in path("drafts.**")) && defined(slug.current)]{ "slug": slug.current }`);
   return (categories || []).filter(cat => cat?.slug).map((cat) => ({
     slug: cat.slug,
   }));
@@ -15,16 +15,25 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const data = await client.fetch(
-    `*[_type == "category" && slug.current == $slug && defined(slug.current)][0]{
+    `*[_type == "category" && !(_id in path("drafts.**")) && slug.current == $slug && defined(slug.current)][0]{
       title,
       description
     }`,
     { slug }
   );
+  if (!data || !data.title) {
+    return {
+      title: 'Category Not Found',
+      robots: {
+        index: false,
+        follow: false,
+      },
+    };
+  }
   const siteConfig = await client.fetch(`*[_type == "siteSettings"][0]{ siteName }`);
   const baseUrl = "https://futureflowai.in";
-  const categoryTitle = data?.title || slug.replace(/-/g, ' ');
-  const description = data?.description?.trim()
+  const categoryTitle = data.title;
+  const description = data.description?.trim()
     || `Explore practical ${categoryTitle} guides, strategies, tutorials, and actionable insights on ${siteConfig?.siteName || "FutureFlow AI"}.`;
 
   return {
@@ -46,14 +55,14 @@ export default async function CategoryPage({ params }) {
   const { slug } = await params;
 
   if (!slug) {
-    redirect('/');
+    notFound();
   }
 
   const data = await client.fetch(
-    `*[_type == "category" && slug.current == $slug && defined(slug.current)][0] {
+    `*[_type == "category" && !(_id in path("drafts.**")) && slug.current == $slug && defined(slug.current)][0] {
       title,
       description,
-      "posts": *[_type == "post" && references(^._id)] | order(publishedAt desc) {
+      "posts": *[_type == "post" && !(_id in path("drafts.**")) && defined(slug.current) && references(^._id)] | order(publishedAt desc) {
         _id,
         title,
         slug,
