@@ -1,0 +1,24 @@
+{
+  "redirects": [
+    {
+      "source": "/category/content-marketing",
+      "destination": "/category/digital-marketing",
+      "permanent": true
+    },
+    {
+      "source": "/category/ai-seo",
+      "destination": "/category/ai-marketing",
+      "permanent": true
+    },
+    {
+      "source": "/blog/category/content-marketing",
+      "destination": "/category/digital-marketing",
+      "permanent": true
+    },
+    {
+      "source": "/blog/category/ai-seo",
+      "destination": "/category/ai-marketing",
+      "permanent": true
+    }
+  ]
+}

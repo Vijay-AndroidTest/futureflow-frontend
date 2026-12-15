@@ -3,6 +3,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { urlFor } from "../sanity/imageBuilder";
 import QuickAuditBar from "../components/QuickAuditBar";
+import BrowseByTopic from "../components/BrowseByTopic";
 
 const FeaturedSlider = dynamic(() => import("../components/FeaturedSlider"), { ssr: true });
 
@@ -39,13 +40,41 @@ export default async function Home() {
       tray3 { ..., posts[]->{ ${postFields} } },
       tray4 { ..., posts[]->{ ${postFields} } }
     },
-    "latestPosts": *[_type == "post"] | order(publishedAt desc) [0...12] {
+    "latestPosts": *[_type == "post" && !(_id in path("drafts.**")) && defined(slug.current)] | order(publishedAt desc) [0...12] {
       ${postFields}
     },
-    "categories": *[_type == "category" && defined(slug.current) && defined(title)] | order(title asc) { title, slug, description }
+    "categories": *[_type == "category" && !(_id in path("drafts.**")) && defined(slug.current) && defined(title)] | order(title asc) {
+      _id,
+      title,
+      slug,
+      description,
+      "articleCount": count(*[_type == "post" && !(_id in path("drafts.**")) && defined(slug.current) && references(^._id)])
+    },
+    "nav": *[_type == "navigationSettings"][0]{ navItems[]{ link } }
   }`);
 
-  const { home, latestPosts, categories } = data;
+  const { home, latestPosts, categories, nav } = data;
+
+  // Resolve up to 6 primary categories dynamically from Sanity (ordered by navigationSettings, then remaining by article count)
+  const navCategorySlugs: string[] = (nav?.navItems || [])
+    .map((item: any) => {
+      const link = typeof item?.link === "string" ? item.link.trim() : "";
+      const match = link.match(/^\/category\/([^/?#]+)/);
+      return match ? match[1] : null;
+    })
+    .filter((slug: string | null): slug is string => Boolean(slug));
+
+  const categoryBySlug = new Map(
+    (categories || []).map((cat: any) => [cat.slug?.current, cat])
+  );
+  const orderedFromNav = navCategorySlugs
+    .map((slug) => categoryBySlug.get(slug))
+    .filter(Boolean);
+  const usedSlugs = new Set(orderedFromNav.map((cat: any) => cat.slug?.current));
+  const remainingCategories = [...(categories || [])]
+    .filter((cat: any) => !usedSlugs.has(cat.slug?.current))
+    .sort((a: any, b: any) => (b.articleCount || 0) - (a.articleCount || 0));
+  const topicCategories = [...orderedFromNav, ...remainingCategories].slice(0, 6);
 
   // Logic for Dynamic Sections
   const heroPost = home?.heroSection?.featuredPosts?.[0] || latestPosts?.[0];
@@ -65,9 +94,10 @@ export default async function Home() {
   const tickerItems = home?.tickerItems || [
     { label: 'SEO Strategy', link: '/category/seo' },
     { label: 'Digital Marketing', link: '/category/digital-marketing' },
-    { label: 'AI Search & GEO', link: '/category/ai-search' },
-    { label: 'Content Strategy', link: '/category/content-marketing' },
-    { label: 'Paid Advertising', link: '/category/paid-advertising' }
+    { label: 'AI Marketing', link: '/category/ai-marketing' },
+    { label: 'Social Media', link: '/category/social-media' },
+    { label: 'Paid Advertising', link: '/category/paid-advertising' },
+    { label: 'Analytics', link: '/category/analytics' }
   ];
 
   const PostCard = ({ post, size = "md" }: { post: any, size?: "sm" | "md" | "lg" }) => {
@@ -287,34 +317,8 @@ export default async function Home() {
           </Link>
         </section>
 
-        {/* --- BROWSE BY TOPIC SECTION (Eliminating Empty Space Before Footer) --- */}
-        {categories && categories.length > 0 && (
-          <section className="mb-16 md:mb-24">
-            <div className="flex justify-between items-center mb-8 px-2 sm:px-4">
-              <h2 className="text-xl sm:text-2xl font-black tracking-tight text-[#0B1739] brand-header">Browse by Topic</h2>
-              <div className="h-px flex-grow bg-slate-200 mx-4 sm:mx-8"></div>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-6">
-              {categories.map((cat: any) => (
-                <Link
-                  key={cat.slug.current}
-                  href={`/category/${cat.slug.current}`}
-                  className="group p-5 sm:p-6 rounded-2xl bg-white border border-slate-100 hover:border-[#0878F9] hover:shadow-xl transition-all flex flex-col justify-between"
-                >
-                  <div>
-                    <span className="text-[10px] font-black uppercase tracking-widest text-[#0878F9] block mb-2">Topic</span>
-                    <h3 className="text-base sm:text-lg font-black brand-header text-[#0B1739] group-hover:text-[#0878F9] transition-colors leading-snug">
-                      {cat.title}
-                    </h3>
-                  </div>
-                  <div className="mt-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest flex items-center gap-1 group-hover:text-[#0878F9]">
-                    Explore <span className="transition-transform group-hover:translate-x-1">→</span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
+        {/* --- BROWSE BY TOPIC SECTION --- */}
+        <BrowseByTopic categories={topicCategories} />
 
       </main>
     </div>
