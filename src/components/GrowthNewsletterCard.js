@@ -21,7 +21,7 @@ export default function GrowthNewsletterCard() {
           Weekly Growth Intelligence
         </span>
         <h3 className="text-2xl sm:text-3xl font-black brand-header tracking-tight text-white mb-3">
-          Don't Miss the Next Algorithm Shift.
+          Don&apos;t Miss the Next Algorithm Shift.
         </h3>
         <p className="text-slate-300 text-sm sm:text-base font-medium leading-relaxed mb-6">
           Practical breakdowns of Google core updates, GEO (Generative Engine Optimization) tests, and real-world experiments. No fluff, just actionable data.
@@ -30,7 +30,7 @@ export default function GrowthNewsletterCard() {
         {submitted ? (
           <div className="rounded-xl bg-white/10 border border-emerald-400/40 p-4 text-emerald-300 text-sm font-bold flex items-center gap-3">
             <span>✓</span>
-            <span>You're subscribed! Keep an eye on your inbox for our next growth dispatch.</span>
+            <span>You&apos;re subscribed! Keep an eye on your inbox for our next growth dispatch.</span>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-3">
@@ -56,8 +56,6 @@ export default function GrowthNewsletterCard() {
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
             Zero spam. Unsubscribe anytime.
           </span>
-          <span>•</span>
-          <span>Read by 4,500+ SEOs & Founders</span>
         </div>
       </div>
     </div>
