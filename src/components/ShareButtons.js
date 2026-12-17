@@ -1,10 +1,23 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 
 export default function ShareButtons({ title, url }) {
   const [copied, setCopied] = useState(false);
-  const shareUrl = typeof window !== 'undefined' ? window.location.href : url;
+  const [shareUrl, setShareUrl] = useState(url);
+  const [canNativeShare, setCanNativeShare] = useState(false);
+
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(() => {
+      if (window.location?.href) {
+        setShareUrl(window.location.href);
+      }
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        setCanNativeShare(true);
+      }
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [url]);
 
   const handleCopy = async () => {
     try {
@@ -35,7 +48,7 @@ export default function ShareButtons({ title, url }) {
 
   return (
     <div className="flex flex-wrap items-center justify-center gap-3">
-      {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
+      {canNativeShare && (
         <button
           type="button"
           onClick={handleNativeShare}

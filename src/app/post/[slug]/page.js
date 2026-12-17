@@ -7,7 +7,7 @@ import ShareButtons from "../../../components/ShareButtons";
 import { CalloutBox, CustomTable, StatCallout, FaqSection, PromptBox, AffiliateCard, SocialEmbed } from "../../../components/EditorialBlocks";
 import RelatedPosts from "../../../components/RelatedPosts";
 import TableOfContents from "../../../components/TableOfContents";
-import GrowthNewsletterCard from "../../../components/GrowthNewsletterCard";
+import { getEffectiveModifiedDate, hasSignificantContentUpdate } from "../../../sanity/postDates";
 
 function slugify(text) {
   if (!text) return '';
@@ -18,6 +18,42 @@ function slugify(text) {
     .replace(/\s+/g, '-')
     .replace(/[^\w\-]+/g, '')
     .replace(/\-\-+/g, '-');
+}
+
+function getValidSocialUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
+    const path = parsed.pathname.replace(/\/+$/, '');
+    if (!path && (host === 'linkedin.com' || host === 'twitter.com' || host === 'x.com')) {
+      return null;
+    }
+    if (host === 'linkedin.com' && (path === '/in' || path === '/company')) {
+      return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+function getSanityImageDimensions(imageValue, maxWidth = 1400, defaultWidth = 1200, defaultHeight = 675) {
+  const ref = imageValue?.asset?._ref;
+  if (typeof ref === 'string') {
+    const match = ref.match(/-(\d+)x(\d+)-[a-z0-9]+$/i);
+    if (match) {
+      const origW = Number(match[1]);
+      const origH = Number(match[2]);
+      if (origW > 0 && origH > 0) {
+        if (origW <= maxWidth) return { width: origW, height: origH };
+        return { width: maxWidth, height: Math.round((origH * maxWidth) / origW) };
+      }
+    }
+  }
+  return { width: defaultWidth, height: defaultHeight };
 }
 
 function isPseudoHeadingCandidate(block) {
@@ -40,6 +76,9 @@ function isPseudoHeadingCandidate(block) {
 
   const text = block.children.map((c) => c?.text || '').join('').trim();
   if (text.length < 5 || text.length > 110) return false;
+  if (/[\n\r]/.test(text)) return false;
+  if (/[→≠]/.test(text)) return false;
+  if (/^["“].*["”]$/.test(text)) return false;
   if (/[.,;:!]$/.test(text)) return false;
   if (!/^\d+\.\s+/.test(text) && /\.\s+[A-Z]/.test(text)) return false;
 
@@ -52,7 +91,26 @@ function normalizeBodyHeadings(body) {
   const hasExplicitHeadings = body.some(
     (b) => b?._type === 'block' && (b.style === 'h2' || b.style === 'h3')
   );
-  if (hasExplicitHeadings) return body;
+
+  if (hasExplicitHeadings) {
+    return body.map((block, index) => {
+      if (!isPseudoHeadingCandidate(block)) return block;
+      const prevBlock = body[index - 1];
+      const nextBlock = body[index + 1];
+      // Avoid promoting consecutive bold-only list labels (e.g. stacked channel names)
+      if (isPseudoHeadingCandidate(prevBlock) || isPseudoHeadingCandidate(nextBlock)) {
+        return block;
+      }
+      // Require an explanatory paragraph/list after the subheading
+      if (!nextBlock || nextBlock._type !== 'block' || nextBlock.style !== 'normal') {
+        return block;
+      }
+      return {
+        ...block,
+        style: 'h3',
+      };
+    });
+  }
 
   const candidateTexts = body
     .filter(isPseudoHeadingCandidate)
@@ -89,13 +147,17 @@ const myPortableTextComponents = {
   types: {
     image: ({ value }) => {
       const imageUrl = urlFor(value).width(1400).fit('max').auto('format').url();
+      const { width, height } = getSanityImageDimensions(value, 1400);
       return (
         <figure className="my-8 w-full flex flex-col items-center bg-transparent p-0 border-0 shadow-none">
           <img
             src={imageUrl}
             alt={value.alt || value.caption || 'Article image'}
+            width={width}
+            height={height}
             className="w-full h-auto max-w-full object-contain rounded-xl shadow-sm"
             loading="lazy"
+            decoding="async"
           />
           {value.caption && (
             <figcaption className="mt-3 text-center text-xs font-bold text-slate-400 uppercase tracking-widest">
@@ -138,49 +200,58 @@ const myPortableTextComponents = {
         image={value.image ? urlFor(value.image).width(400).url() : null}
       />
     ),
-    authorCredits: ({ value }) => (
-      <div className="my-16 p-8 sm:p-10 bg-slate-50 rounded-2xl md:rounded-3xl border border-slate-100 flex flex-col md:flex-row items-center md:items-start gap-8">
-        {value.author?.image && (
-          <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden border-4 border-white shadow-xl flex-shrink-0">
-            <img
-              src={urlFor(value.author.image).width(200).height(200).url()}
-              alt={value.author.name || 'Article author profile photo'}
-              width={200}
-              height={200}
-              loading="lazy"
-              decoding="async"
-              className="w-full h-full object-cover"
-            />
-          </div>
-        )}
-        <div className="flex-grow text-center md:text-left">
-          <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.4em] mb-2 block">Written By</span>
-          <h3 className="text-xl sm:text-2xl font-black brand-header text-[#0B1739] mb-1">{value.author?.name}</h3>
-          {(value.author?.jobTitle || value.author?.credentials) && (
-            <p className="text-xs font-bold text-[#0878F9] uppercase tracking-wider mb-3">
-              {[value.author?.jobTitle, value.author?.credentials].filter(Boolean).join(" • ")}
-            </p>
-          )}
-          <p className="text-sm text-slate-600 font-medium leading-relaxed max-w-xl mb-4">
-            {value.authorBio || value.author?.bio || "Expert contributor at FutureFlow AI specializing in SEO and digital growth strategies."}
-          </p>
-          {(value.author?.linkedinUrl || value.author?.twitterUrl) && (
-            <div className="flex items-center justify-center md:justify-start gap-4">
-              {value.author?.linkedinUrl && (
-                <a href={value.author.linkedinUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-bold text-slate-500 hover:text-[#0878F9] uppercase tracking-wider transition-colors">
-                  LinkedIn ↗
-                </a>
-              )}
-              {value.author?.twitterUrl && (
-                <a href={value.author.twitterUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-bold text-slate-500 hover:text-[#0878F9] uppercase tracking-wider transition-colors">
-                  Twitter / X ↗
-                </a>
-              )}
+    authorCredits: ({ value }) => {
+      const linkedinUrl = getValidSocialUrl(value.author?.linkedinUrl);
+      const twitterUrl = getValidSocialUrl(value.author?.twitterUrl);
+      const bioText = value.authorBio || value.author?.bio || null;
+      const showCredentials = Boolean(bioText && value.author?.credentials);
+
+      return (
+        <div className="my-16 p-8 sm:p-10 bg-slate-50 rounded-2xl md:rounded-3xl border border-slate-100 flex flex-col md:flex-row items-center md:items-start gap-8">
+          {value.author?.image && (
+            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden border-4 border-white shadow-xl flex-shrink-0">
+              <img
+                src={urlFor(value.author.image).width(200).height(200).url()}
+                alt={value.author.name || 'Article author profile photo'}
+                width={200}
+                height={200}
+                loading="lazy"
+                decoding="async"
+                className="w-full h-full object-cover"
+              />
             </div>
           )}
+          <div className="flex-grow text-center md:text-left">
+            <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.4em] mb-2 block">Written By</span>
+            <h3 className="text-xl sm:text-2xl font-black brand-header text-[#0B1739] mb-1">{value.author?.name}</h3>
+            {(value.author?.jobTitle || showCredentials) && (
+              <p className="text-xs font-bold text-[#0878F9] uppercase tracking-wider mb-3">
+                {[value.author?.jobTitle, showCredentials ? value.author?.credentials : null].filter(Boolean).join(" • ")}
+              </p>
+            )}
+            {bioText && (
+              <p className="text-sm text-slate-600 font-medium leading-relaxed max-w-xl mb-4">
+                {bioText}
+              </p>
+            )}
+            {(linkedinUrl || twitterUrl) && (
+              <div className="flex items-center justify-center md:justify-start gap-4">
+                {linkedinUrl && (
+                  <a href={linkedinUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-bold text-slate-500 hover:text-[#0878F9] uppercase tracking-wider transition-colors">
+                    LinkedIn ↗
+                  </a>
+                )}
+                {twitterUrl && (
+                  <a href={twitterUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-bold text-slate-500 hover:text-[#0878F9] uppercase tracking-wider transition-colors">
+                    Twitter / X ↗
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
-    ),
+      );
+    },
     table: ({ value }) => {
       if (!value?.rows || value.rows.length === 0) return null;
       const [headerRow, ...bodyRows] = value.rows;
@@ -452,45 +523,50 @@ export default async function PostPage({ params }) {
   const { slug } = await params;
   const { cleanSlug, candidates } = getSlugLookup(slug);
 
-  const post = await client.fetch(
-    `*[_type == "post" && !(_id in path("drafts.**")) && slug.current in $candidates && defined(slug.current)][0]{
-      title,
-      body[]{
-        ...,
-        _type == "authorCredits" => {
+  const [post, siteSettings] = await Promise.all([
+    client.fetch(
+      `*[_type == "post" && !(_id in path("drafts.**")) && slug.current in $candidates && defined(slug.current)][0]{
+        title,
+        body[]{
           ...,
-          author->{
-            name,
-            image,
-            bio,
-            jobTitle,
-            credentials,
-            linkedinUrl,
-            twitterUrl
+          _type == "authorCredits" => {
+            ...,
+            author->{
+              name,
+              image,
+              bio,
+              jobTitle,
+              credentials,
+              linkedinUrl,
+              twitterUrl
+            }
           }
-        }
-      },
-      mainImage,
-      publishedAt,
-      readTime,
-      description,
-      seoTitle,
-      seoDescription,
-      tags,
-      author->{
-        name,
-        image,
-        bio,
-        jobTitle,
-        credentials,
-        linkedinUrl,
-        twitterUrl
-      },
-      "categories": categories[defined(@)]->{ title, slug },
-      "category": category->{ title, slug }
-    }`,
-    { candidates }
-  );
+        },
+        mainImage,
+        publishedAt,
+        contentUpdatedAt,
+        _updatedAt,
+        readTime,
+        description,
+        seoTitle,
+        seoDescription,
+        tags,
+        author->{
+          name,
+          image,
+          bio,
+          jobTitle,
+          credentials,
+          linkedinUrl,
+          twitterUrl
+        },
+        "categories": categories[defined(@)]->{ title, slug },
+        "category": category->{ title, slug }
+      }`,
+      { candidates }
+    ),
+    client.fetch(`*[_type == "siteSettings"][0]{ ogImage, "ogImageUrl": ogImage.asset->url }`),
+  ]);
 
   if (!post) {
     notFound();
@@ -501,6 +577,12 @@ export default async function PostPage({ params }) {
   const baseUrl = "https://futureflowai.in";
   const postUrl = `${baseUrl}/post/${cleanSlug}`;
   const imageUrl = post.mainImage ? urlFor(post.mainImage).width(1200).height(630).url() : null;
+  const publisherLogoUrl = siteSettings?.ogImage
+    ? urlFor(siteSettings.ogImage).width(600).height(315).format('png').url()
+    : (siteSettings?.ogImageUrl || "https://cdn.sanity.io/images/rrjf4tuc/production/f70b4cf43cee6222378900370b0f8a8658d75c50-1200x630-png");
+
+  const effectiveModifiedAt = getEffectiveModifiedDate({ ...post, slug: cleanSlug }) || post.publishedAt;
+  const showUpdatedDate = hasSignificantContentUpdate({ ...post, slug: cleanSlug });
 
   const normalizedBody = normalizeBodyHeadings(post.body);
 
@@ -534,11 +616,16 @@ export default async function PostPage({ params }) {
     }))
   } : null;
 
+  const authorLinkedinUrl = getValidSocialUrl(post.author?.linkedinUrl);
+  const authorTwitterUrl = getValidSocialUrl(post.author?.twitterUrl);
+  const authorSameAs = [authorLinkedinUrl, authorTwitterUrl].filter(Boolean);
+  const showAuthorCredentials = Boolean(post.author?.bio && post.author?.credentials);
+
   const postAuthor = post.author?.name ? {
     "@type": "Person",
     "name": post.author.name,
-    "jobTitle": post.author.jobTitle || "SEO & Digital Growth Specialist",
-    "sameAs": [post.author.linkedinUrl, post.author.twitterUrl].filter(Boolean)
+    ...(post.author.jobTitle ? { "jobTitle": post.author.jobTitle } : {}),
+    ...(authorSameAs.length > 0 ? { "sameAs": authorSameAs } : {})
   } : {
     "@type": "Organization",
     "name": "FutureFlow AI",
@@ -555,7 +642,7 @@ export default async function PostPage({ params }) {
         "description": post.seoDescription || post.description || "",
         "image": imageUrl ? [imageUrl] : [],
         "datePublished": post.publishedAt,
-        "dateModified": post.publishedAt,
+        "dateModified": effectiveModifiedAt,
         "author": postAuthor,
         "mainEntityOfPage": {
           "@type": "WebPage",
@@ -567,7 +654,9 @@ export default async function PostPage({ params }) {
           "url": baseUrl,
           "logo": {
             "@type": "ImageObject",
-            "url": `${baseUrl}/favicon.ico`
+            "url": publisherLogoUrl,
+            "width": 600,
+            "height": 315
           }
         },
         "articleSection": category?.title || "Digital Marketing"
@@ -601,7 +690,7 @@ export default async function PostPage({ params }) {
   };
 
   return (
-    <main className="min-h-screen bg-white">
+    <div className="min-h-screen bg-white">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
@@ -640,6 +729,14 @@ export default async function PostPage({ params }) {
                     {new Date(post.publishedAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
                 </span>
             </div>
+            {showUpdatedDate && (
+              <div className="flex flex-col">
+                  <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1">Updated</span>
+                  <span className="text-xs font-black text-[#0878F9] uppercase">
+                      {new Date(effectiveModifiedAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+                  </span>
+              </div>
+            )}
             <div className="flex flex-col">
                 <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1">Reading time</span>
                 <span className="text-xs font-black text-[#0B1739] uppercase">{post.readTime || 5} Minutes</span>
@@ -692,11 +789,14 @@ export default async function PostPage({ params }) {
         <div className="max-w-4xl mx-auto px-6 mb-10 md:mb-14">
           <div className="aspect-[16/9] w-full rounded-2xl md:rounded-3xl overflow-hidden shadow-xl border border-slate-100 bg-slate-100">
             <img
-              src={urlFor(post.mainImage).width(1400).fit('crop').auto('format').url()}
+              src={urlFor(post.mainImage).width(1400).height(788).fit('crop').auto('format').url()}
+              width={1400}
+              height={788}
               className="w-full h-full object-cover"
               alt={post.mainImage.alt || post.mainImage.caption || post.title || 'Article hero image'}
               loading="eager"
               fetchPriority="high"
+              decoding="async"
             />
           </div>
         </div>
@@ -778,9 +878,9 @@ export default async function PostPage({ params }) {
             <div className="flex-grow text-center md:text-left">
               <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.4em] mb-2 block">Written By</span>
               <h3 className="text-xl sm:text-2xl font-black brand-header text-[#0B1739] mb-1">{post.author.name}</h3>
-              {(post.author.jobTitle || post.author.credentials) && (
+              {(post.author.jobTitle || showAuthorCredentials) && (
                 <p className="text-xs font-bold text-[#0878F9] uppercase tracking-wider mb-3">
-                  {[post.author.jobTitle, post.author.credentials].filter(Boolean).join(" • ")}
+                  {[post.author.jobTitle, showAuthorCredentials ? post.author.credentials : null].filter(Boolean).join(" • ")}
                 </p>
               )}
               {post.author.bio && (
@@ -788,15 +888,15 @@ export default async function PostPage({ params }) {
                   {post.author.bio}
                 </p>
               )}
-              {(post.author.linkedinUrl || post.author.twitterUrl) && (
+              {(authorLinkedinUrl || authorTwitterUrl) && (
                 <div className="flex items-center justify-center md:justify-start gap-4">
-                  {post.author.linkedinUrl && (
-                    <a href={post.author.linkedinUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-bold text-slate-500 hover:text-[#0878F9] uppercase tracking-wider transition-colors">
+                  {authorLinkedinUrl && (
+                    <a href={authorLinkedinUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-bold text-slate-500 hover:text-[#0878F9] uppercase tracking-wider transition-colors">
                       LinkedIn ↗
                     </a>
                   )}
-                  {post.author.twitterUrl && (
-                    <a href={post.author.twitterUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-bold text-slate-500 hover:text-[#0878F9] uppercase tracking-wider transition-colors">
+                  {authorTwitterUrl && (
+                    <a href={authorTwitterUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-bold text-slate-500 hover:text-[#0878F9] uppercase tracking-wider transition-colors">
                       Twitter / X ↗
                     </a>
                   )}
@@ -805,9 +905,6 @@ export default async function PostPage({ params }) {
             </div>
           </div>
         )}
-
-        {/* Solo Creator Growth Newsletter Lead Magnet */}
-        <GrowthNewsletterCard />
 
         {/* Read Next CTA Card */}
         <div className="mt-14 p-8 sm:p-10 bg-[#0B1739] text-white rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 border border-white/10">
@@ -840,6 +937,6 @@ export default async function PostPage({ params }) {
             <ShareButtons title={post.title} url={postUrl} />
         </div>
       </article>
-    </main>
+    </div>
   );
 }

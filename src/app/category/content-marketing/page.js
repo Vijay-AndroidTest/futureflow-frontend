@@ -17,7 +17,7 @@ export const metadata = {
 
 export default function LegacyContentMarketingCategoryRedirect() {
   return (
-    <main className="min-h-[50vh] flex flex-col items-center justify-center px-6 text-center">
+    <div className="min-h-[50vh] flex flex-col items-center justify-center px-6 text-center">
       <meta httpEquiv="refresh" content={`0;url=${TARGET_PATH}`} />
       <script
         dangerouslySetInnerHTML={{
@@ -33,6 +33,6 @@ export default function LegacyContentMarketingCategoryRedirect() {
       >
         Continue to Digital Marketing →
       </Link>
-    </main>
+    </div>
   );
 }

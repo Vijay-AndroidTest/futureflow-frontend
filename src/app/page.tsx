@@ -170,13 +170,24 @@ export default async function Home() {
     }))
   };
 
+  const resolveTickerLink = (label: string) => {
+    const l = (label || '').toLowerCase();
+    if (l.includes('paid') || l.includes('google ads') || l.includes('meta ads') || l.includes('ad')) return '/category/paid-advertising';
+    if (l.includes('social')) return '/category/social-media';
+    if (l.includes('conversion') || l.includes('analytics') || l.includes('measurement') || l.includes('tracking')) return '/category/analytics';
+    if (l.includes('ai ')) return '/category/ai-marketing';
+    if (l.includes('seo') || l.includes('google search') || l.includes('website traffic')) return '/category/seo';
+    if (l.includes('digital marketing') || l.includes('content marketing')) return '/category/digital-marketing';
+    return '/post';
+  };
+
   return (
     <div className="min-h-screen bg-[#f9f9fb]">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListSchema) }}
       />
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-12">
         
         {/* --- HERO SECTION --- */}
         <section className="mb-12 md:mb-20">
@@ -250,7 +261,7 @@ export default async function Home() {
             <div className="animate-marquee whitespace-nowrap">
                 {[...tickerItems, ...tickerItems].map((tagItem: any, idx: number) => {
                     const label = typeof tagItem === 'string' ? tagItem : tagItem.label;
-                    const link = typeof tagItem === 'object' && tagItem.link ? tagItem.link : '/post';
+                    const link = typeof tagItem === 'object' && tagItem.link ? tagItem.link : resolveTickerLink(label);
 
                     return (
                       <Link
@@ -320,7 +331,7 @@ export default async function Home() {
         {/* --- BROWSE BY TOPIC SECTION --- */}
         <BrowseByTopic categories={topicCategories} />
 
-      </main>
+      </div>
     </div>
   );
 }

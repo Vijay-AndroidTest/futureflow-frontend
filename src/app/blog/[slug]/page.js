@@ -33,7 +33,7 @@ export default async function LegacyBlogRedirect({ params }) {
   const targetPath = clean ? `/post/${clean}` : '/post';
 
   return (
-    <main className="min-h-[50vh] flex flex-col items-center justify-center px-6 text-center">
+    <div className="min-h-[50vh] flex flex-col items-center justify-center px-6 text-center">
       <meta httpEquiv="refresh" content={`0;url=${targetPath}`} />
       <script
         dangerouslySetInnerHTML={{
@@ -44,6 +44,6 @@ export default async function LegacyBlogRedirect({ params }) {
       <Link href={targetPath} className="text-xs font-black uppercase tracking-widest text-[#0878F9] hover:underline">
         Continue to Article →
       </Link>
-    </main>
+    </div>
   );
 }

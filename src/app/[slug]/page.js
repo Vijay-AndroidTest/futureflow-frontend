@@ -5,17 +5,37 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalloutBox, CustomTable, StatCallout, FaqSection, PromptBox, AffiliateCard, SocialEmbed } from "../../components/EditorialBlocks";
 
+function getSanityImageDimensions(imageValue, maxWidth = 1400, defaultWidth = 1200, defaultHeight = 675) {
+  const ref = imageValue?.asset?._ref;
+  if (typeof ref === 'string') {
+    const match = ref.match(/-(\d+)x(\d+)-[a-z0-9]+$/i);
+    if (match) {
+      const origW = Number(match[1]);
+      const origH = Number(match[2]);
+      if (origW > 0 && origH > 0) {
+        if (origW <= maxWidth) return { width: origW, height: origH };
+        return { width: maxWidth, height: Math.round((origH * maxWidth) / origW) };
+      }
+    }
+  }
+  return { width: defaultWidth, height: defaultHeight };
+}
+
 const myPortableTextComponents = {
   types: {
     image: ({ value }) => {
       const imageUrl = urlFor(value).width(1400).fit('max').auto('format').url();
+      const { width, height } = getSanityImageDimensions(value, 1400);
       return (
         <figure className="my-8 w-full flex flex-col items-center bg-transparent p-0 border-0 shadow-none">
           <img
             src={imageUrl}
             alt={value.alt || 'Page Image'}
+            width={width}
+            height={height}
             className="w-full h-auto max-w-full object-contain rounded-xl shadow-sm"
             loading="lazy"
+            decoding="async"
           />
           {value.caption && (
             <figcaption className="mt-3 text-center text-xs font-bold text-slate-400 uppercase tracking-widest">
@@ -154,7 +174,7 @@ export default async function GenericPage({ params }) {
   }
 
   return (
-    <main className="min-h-screen bg-white">
+    <div className="min-h-screen bg-white">
       <div className="max-w-4xl mx-auto px-6 pt-12 md:pt-24 pb-8 md:pb-16">
         <h1 className="text-4xl sm:text-6xl md:text-7xl font-black mb-8 md:mb-10 leading-[1.05] text-[#0B1739] brand-header tracking-tight">
             {page.title}
@@ -172,6 +192,9 @@ export default async function GenericPage({ params }) {
             <div className="aspect-video w-full rounded-2xl md:rounded-[3rem] overflow-hidden shadow-2xl border border-slate-50">
                 <img
                 src={urlFor(page.mainImage).width(1920).height(1080).url()}
+                width={1920}
+                height={1080}
+                decoding="async"
                 className="w-full h-full object-cover"
                 alt={page.mainImage.alt || page.title}
                 />
@@ -184,6 +207,6 @@ export default async function GenericPage({ params }) {
           <PortableText value={page.body} components={myPortableTextComponents} />
         </div>
       </article>
-    </main>
+    </div>
   );
 }

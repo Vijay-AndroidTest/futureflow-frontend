@@ -2,7 +2,10 @@ import { client } from "../../../sanity/client";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import LoadMoreGrid from "../../../components/LoadMoreGrid";
-import { Suspense } from "react";
+
+function slugifyTag(tag) {
+  return tag.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
 
 export async function generateStaticParams() {
   const posts = await client.fetch(`*[_type == "post" && !(_id in path("drafts.**")) && defined(slug.current) && defined(tags)]{ "tags": tags }`);
@@ -10,7 +13,7 @@ export async function generateStaticParams() {
   (posts || []).forEach(post => {
     (post.tags || []).forEach((tag) => {
       if (tag && typeof tag === 'string') {
-        const slug = tag.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        const slug = slugifyTag(tag);
         if (slug) tagSlugs.add(slug);
       }
     });
@@ -40,11 +43,8 @@ export default async function TagPage({ params }) {
     notFound();
   }
 
-  const rawTag = slug.replace(/-/g, ' ');
-
-  // Fetch posts where tag array contains matching string (case-insensitive)
-  const posts = await client.fetch(
-    `*[_type == "post" && !(_id in path("drafts.**")) && defined(slug.current) && count((tags[])[lower(@) match lower($rawTag)]) > 0] | order(publishedAt desc) {
+  const allTaggedPosts = await client.fetch(
+    `*[_type == "post" && !(_id in path("drafts.**")) && defined(slug.current) && defined(tags)] | order(publishedAt desc) {
       _id,
       title,
       slug,
@@ -55,14 +55,21 @@ export default async function TagPage({ params }) {
       tags,
       "category": category->{ title, slug },
       "categories": categories[defined(@)]->{ title, slug }
-    }`,
-    { rawTag }
+    }`
   );
 
-  const displayTag = slug.replace(/-/g, ' ').toUpperCase();
+  const posts = (allTaggedPosts || []).filter((post) =>
+    (post.tags || []).some((tag) => typeof tag === 'string' && slugifyTag(tag) === slug)
+  );
+  const matchedLabel =
+    posts
+      .flatMap((post) => post.tags || [])
+      .find((tag) => typeof tag === 'string' && slugifyTag(tag) === slug) || '';
+
+  const displayTag = (matchedLabel || slug.replace(/-/g, ' ')).toUpperCase();
 
   return (
-    <main className="max-w-7xl mx-auto px-6 py-12 md:py-20">
+    <div className="max-w-7xl mx-auto px-6 py-12 md:py-20">
       <div className="mb-12 md:mb-20 border-b border-slate-100 pb-12 md:pb-16">
         <div className="flex items-center gap-2 mb-4">
           <Link href="/post" className="text-xs font-bold text-slate-400 hover:text-[#0B1739] uppercase tracking-widest transition-colors">
@@ -81,18 +88,16 @@ export default async function TagPage({ params }) {
         </p>
       </div>
 
-      <Suspense fallback={<div className="py-20 text-center text-slate-400 font-bold uppercase tracking-widest text-xs">Loading articles...</div>}>
-        {posts && posts.length > 0 ? (
-          <LoadMoreGrid initialPosts={posts} postsPerPage={30} />
-        ) : (
-          <div className="py-20 text-center border-2 border-dashed border-slate-100 rounded-[3rem]">
-            <p className="text-slate-400 font-bold uppercase tracking-widest text-sm">No articles found tagged with #{displayTag}.</p>
-            <Link href="/post" className="mt-8 inline-block bg-[#0878F9] hover:bg-[#0660c8] text-white px-8 py-3 rounded-xl font-black text-xs uppercase tracking-widest transition-colors">
-              Browse All Articles
-            </Link>
-          </div>
-        )}
-      </Suspense>
-    </main>
+      {posts.length > 0 ? (
+        <LoadMoreGrid initialPosts={posts} postsPerPage={30} />
+      ) : (
+        <div className="py-20 text-center border-2 border-dashed border-slate-100 rounded-[3rem]">
+          <p className="text-slate-400 font-bold uppercase tracking-widest text-sm">No articles found tagged with #{displayTag}.</p>
+          <Link href="/post" className="mt-8 inline-block bg-[#0878F9] hover:bg-[#0660c8] text-white px-8 py-3 rounded-xl font-black text-xs uppercase tracking-widest transition-colors">
+            Browse All Articles
+          </Link>
+        </div>
+      )}
+    </div>
   );
 }

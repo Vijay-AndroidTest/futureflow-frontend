@@ -43,7 +43,7 @@ export default async function LegacyCategoryRedirect({ params }) {
   const targetPath = resolved ? `/category/${resolved}` : '/post';
 
   return (
-    <main className="min-h-[50vh] flex flex-col items-center justify-center px-6 text-center">
+    <div className="min-h-[50vh] flex flex-col items-center justify-center px-6 text-center">
       <meta httpEquiv="refresh" content={`0;url=${targetPath}`} />
       <script
         dangerouslySetInnerHTML={{
@@ -54,6 +54,6 @@ export default async function LegacyCategoryRedirect({ params }) {
       <Link href={targetPath} className="text-xs font-black uppercase tracking-widest text-[#0878F9] hover:underline">
         Continue to Category →
       </Link>
-    </main>
+    </div>
   );
 }

@@ -75,6 +75,7 @@ export default function SearchBar() {
   return (
     <div className="relative">
       <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
         className="p-2 text-slate-400 hover:text-[#0B1739] transition-colors"
         aria-label="Search"
@@ -87,8 +88,10 @@ export default function SearchBar() {
       {isOpen && (
         <div className="fixed inset-0 z-[200] bg-white flex flex-col p-6 md:p-12 overflow-y-auto">
           <button
+            type="button"
             onClick={() => setIsOpen(false)}
             className="self-end p-4 text-[#0B1739] hover:rotate-90 transition-transform duration-300"
+            aria-label="Close Search"
           >
             <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
@@ -145,13 +148,13 @@ export default function SearchBar() {
                             onClick={() => executeSearch(query)}
                             className="mt-4 text-[10px] font-black text-[#0878F9] uppercase tracking-widest hover:underline text-left"
                         >
-                            View all results for "{query}" →
+                            View all results for &ldquo;{query}&rdquo; →
                         </button>
                     </div>
                 )}
 
                 {!loading && query.length >= 2 && results.length === 0 && (
-                    <p className="text-slate-400 font-bold uppercase text-[10px] tracking-widest">No results found for "{query}"</p>
+                    <p className="text-slate-400 font-bold uppercase text-[10px] tracking-widest">No results found for &ldquo;{query}&rdquo;</p>
                 )}
             </div>
           </div>

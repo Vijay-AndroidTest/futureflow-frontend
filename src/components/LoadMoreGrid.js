@@ -3,22 +3,41 @@
 import { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { urlFor } from '../sanity/imageBuilder';
-import { useSearchParams } from 'next/navigation';
 
-export default function LoadMoreGrid({ initialPosts, featuredPosts = [], postsPerPage = 30 }) {
-  const searchParams = useSearchParams();
-  const rawSearch = searchParams.get('search')?.toLowerCase() || '';
+function normalizeSearchQuery(raw) {
+  const lower = (raw || '').toLowerCase();
+  const isTemplate = lower.includes('{search_term_string}') || lower.includes('%7b');
+  return isTemplate ? '' : lower.trim();
+}
 
-  // Ignore raw template string placeholders from search bots ({search_term_string})
-  const isTemplate = rawSearch.includes('{search_term_string}') || rawSearch.includes('%7b');
-  const search = isTemplate ? '' : rawSearch.trim();
+export default function LoadMoreGrid({
+  initialPosts,
+  featuredPosts = [],
+  postsPerPage = 30,
+  currentPage = 1,
+  basePath = '',
+  fallbackCategory = null,
+}) {
+  const [search, setSearch] = useState('');
+  const resetKey = `${search}::${currentPage}::${postsPerPage}`;
+  const [pagination, setPagination] = useState({ key: resetKey, count: postsPerPage });
+  const visibleCount = pagination.key === resetKey ? pagination.count : postsPerPage;
 
-  const [visibleCount, setVisibleCount] = useState(postsPerPage);
-
-  // Always reset pagination when search query changes
+  // Sync URL ?search= parameter strictly on client so static export never bails out to CSR
   useEffect(() => {
-    setVisibleCount(postsPerPage);
-  }, [search, postsPerPage]);
+    const syncSearchFromUrl = () => {
+      if (typeof window === 'undefined') return;
+      const params = new URLSearchParams(window.location.search);
+      setSearch(normalizeSearchQuery(params.get('search')));
+    };
+
+    const raf = window.requestAnimationFrame(syncSearchFromUrl);
+    window.addEventListener('popstate', syncSearchFromUrl);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      window.removeEventListener('popstate', syncSearchFromUrl);
+    };
+  }, []);
 
   // Filter posts based on search query or tags
   const filteredPosts = useMemo(() => {
@@ -30,23 +49,28 @@ export default function LoadMoreGrid({ initialPosts, featuredPosts = [], postsPe
     );
   }, [search, initialPosts]);
 
-  const hasMore = visibleCount < filteredPosts.length;
+  const startIndex = search ? 0 : Math.max(0, (currentPage - 1) * postsPerPage);
+  const hasMore = startIndex + visibleCount < filteredPosts.length;
+  const totalPages = Math.ceil(initialPosts.length / postsPerPage);
 
   const loadMore = () => {
-    setVisibleCount((prev) => prev + postsPerPage);
+    setPagination((prev) => ({
+      key: resetKey,
+      count: (prev.key === resetKey ? prev.count : postsPerPage) + postsPerPage,
+    }));
   };
 
-  const visiblePosts = filteredPosts.slice(0, visibleCount);
+  const visiblePosts = filteredPosts.slice(startIndex, startIndex + visibleCount);
 
   return (
     <>
-      {/* Featured Section - Only show if not searching */}
-      {!search && featuredPosts.length > 0 && (
+      {/* Featured Section - Only show on page 1 when not searching */}
+      {!search && currentPage === 1 && featuredPosts.length > 0 && (
         <section className="mb-16 md:mb-32">
           <h2 className="text-xs font-black uppercase tracking-[0.3em] text-slate-600 mb-8 sm:mb-12">Must Read Stories</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 sm:gap-12">
             {featuredPosts.slice(0, 2).map((post) => {
-              const category = post.category || post.categories?.[0];
+              const category = post.category || post.categories?.find((c) => c?.title && c?.slug?.current) || fallbackCategory;
               const categoryTitle = category?.title || "Digital Marketing";
               const categorySlug = category?.slug?.current || "digital-marketing";
 
@@ -91,13 +115,17 @@ export default function LoadMoreGrid({ initialPosts, featuredPosts = [], postsPe
 
       {/* Results Header */}
       <h2 className="text-xs font-black uppercase tracking-[0.4em] text-slate-600 mb-8 sm:mb-12">
-        {search ? `Search Results for "${search}" (${filteredPosts.length})` : "Latest Insights"}
+        {search
+          ? `Search Results for "${search}" (${filteredPosts.length})`
+          : currentPage > 1
+          ? `Latest Insights — Page ${currentPage} of ${totalPages}`
+          : "Latest Insights"}
       </h2>
 
-      {filteredPosts.length > 0 ? (
+      {visiblePosts.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-8 sm:gap-y-16">
           {visiblePosts.map((post) => {
-            const category = post.category || post.categories?.[0];
+            const category = post.category || post.categories?.find((c) => c?.title && c?.slug?.current) || fallbackCategory;
             const categoryTitle = category?.title || "Digital Marketing";
             const categorySlug = category?.slug?.current || "digital-marketing";
 
@@ -144,21 +172,61 @@ export default function LoadMoreGrid({ initialPosts, featuredPosts = [], postsPe
         </div>
       ) : (
         <div className="py-20 text-center border-2 border-dashed border-slate-100 rounded-[3rem]">
-          <p className="text-slate-600 font-bold uppercase tracking-widest text-sm">No articles found matching "{search}".</p>
+          <p className="text-slate-600 font-bold uppercase tracking-widest text-sm">No articles found matching &ldquo;{search}&rdquo;.</p>
           <Link href="/post" className="text-[#0878F9] font-black text-xs uppercase tracking-widest mt-6 inline-block hover:underline">View all articles →</Link>
         </div>
       )}
 
-      {hasMore && (
-        <div className="mt-20 flex flex-col items-center">
-            <div className="w-full h-px bg-slate-100 mb-8"></div>
+      {(hasMore || (!search && basePath && totalPages > 1)) && (
+        <div className="mt-20 flex flex-col items-center gap-8">
+          <div className="w-full h-px bg-slate-100"></div>
+          {hasMore && (
             <button
-                type="button"
-                onClick={loadMore}
-                className="px-12 py-4 border-2 border-[#0B1739] rounded-full text-xs font-black uppercase tracking-[0.3em] hover:bg-[#0878F9] hover:border-[#0878F9] hover:text-white transition-all shadow-xl shadow-slate-100"
+              type="button"
+              onClick={loadMore}
+              className="px-12 py-4 border-2 border-[#0B1739] rounded-full text-xs font-black uppercase tracking-[0.3em] hover:bg-[#0878F9] hover:border-[#0878F9] hover:text-white transition-all shadow-xl shadow-slate-100"
             >
-                Load more articles
+              Load more articles
             </button>
+          )}
+          {!search && basePath && totalPages > 1 && (
+            <nav aria-label="Archive pagination" className="flex flex-wrap items-center justify-center gap-2">
+              {currentPage > 1 && (
+                <Link
+                  href={currentPage === 2 ? basePath : `${basePath}/page/${currentPage - 1}`}
+                  className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-bold text-[#0B1739] hover:border-[#0878F9] hover:text-[#0878F9] transition-colors"
+                >
+                  ← Previous
+                </Link>
+              )}
+              {Array.from({ length: totalPages }, (_, idx) => idx + 1).map((pageNum) => {
+                const href = pageNum === 1 ? basePath : `${basePath}/page/${pageNum}`;
+                const isActive = pageNum === currentPage;
+                return (
+                  <Link
+                    key={pageNum}
+                    href={href}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`min-w-[2.25rem] px-3 py-2 rounded-lg text-center text-xs font-black transition-colors ${
+                      isActive
+                        ? 'bg-[#0B1739] text-white border border-[#0B1739]'
+                        : 'border border-slate-200 text-slate-600 hover:border-[#0878F9] hover:text-[#0878F9]'
+                    }`}
+                  >
+                    {pageNum}
+                  </Link>
+                );
+              })}
+              {currentPage < totalPages && (
+                <Link
+                  href={`${basePath}/page/${currentPage + 1}`}
+                  className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-bold text-[#0B1739] hover:border-[#0878F9] hover:text-[#0878F9] transition-colors"
+                >
+                  Next →
+                </Link>
+              )}
+            </nav>
+          )}
         </div>
       )}
     </>

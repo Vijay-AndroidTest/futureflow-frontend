@@ -6,6 +6,7 @@ import { client } from "../sanity/client";
 import { urlFor } from "../sanity/imageBuilder";
 import MobileMenu from "../components/MobileMenu";
 import SearchBar from "../components/SearchBar";
+import ConsentBanner, { ConsentPreferencesButton } from "../components/ConsentBanner";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ['latin'],
@@ -91,6 +92,7 @@ export default async function RootLayout({ children }) {
     "logoUrl": logo.asset->url,
     "logoDarkUrl": logoDark.asset->url,
     "faviconUrl": favicon.asset->url,
+    "ogImageUrl": ogImage.asset->url,
     logo,
     favicon,
     showAnnouncement,
@@ -103,7 +105,15 @@ export default async function RootLayout({ children }) {
   }`, {}, { next: { revalidate: 60 } });
 
   const faviconUrl = config?.faviconUrl || (config?.favicon ? urlFor(config.favicon).width(32).height(32).auto('format').url() : "/favicon.ico");
-  const logoUrl = config?.logoDarkUrl || config?.logoUrl || (config?.logo ? urlFor(config.logo).url() : "https://futureflowai.in/favicon.ico");
+  const logoUrl = config?.logoDarkUrl || config?.logoUrl || (config?.logo ? urlFor(config.logo).url() : config?.ogImageUrl || "https://cdn.sanity.io/images/rrjf4tuc/production/f70b4cf43cee6222378900370b0f8a8658d75c50-1200x630-png");
+  const announcementLink =
+    nav?.announcementLink ||
+    (/chatgpt,\s*gemini\s*(?:and|&)\s*perplexity/i.test(nav?.announcementBar || "")
+      ? "/post/get-website-recommended-by-chatgpt-gemini-perplexity"
+      : null);
+  const enableAdSenseScript =
+    Boolean(config?.adsensePublisherId) &&
+    process.env.NEXT_PUBLIC_ENABLE_ADSENSE === "true";
 
   const rootSchema = {
     "@context": "https://schema.org",
@@ -139,7 +149,6 @@ export default async function RootLayout({ children }) {
           "caption": config?.siteName || "FutureFlow AI"
         },
         "sameAs": [
-          "https://twitter.com/futureflowai",
           "https://www.linkedin.com/company/futureflowai"
         ]
       }
@@ -149,6 +158,7 @@ export default async function RootLayout({ children }) {
   return (
     <html lang="en" className={`${plusJakartaSans.variable} ${bricolageGrotesque.variable}`}>
       <head>
+        <meta name="google-adsense-account" content="ca-pub-8050029657155057" />
         <link rel="icon" href={faviconUrl} type="image/png" sizes="any" />
         <link rel="shortcut icon" href={faviconUrl} type="image/png" />
         <link rel="apple-touch-icon" href={faviconUrl} />
@@ -162,8 +172,28 @@ export default async function RootLayout({ children }) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(rootSchema) }}
         />
 
-        {/* AdSense loaded safely if publisher ID is explicitly set */}
-        {config?.adsensePublisherId && (
+        {/* Google Consent Mode v2 defaults before Analytics or AdSense scripts load */}
+        <script
+          id="google-consent-mode-default"
+          dangerouslySetInnerHTML={{
+            __html: `
+              window.dataLayer = window.dataLayer || [];
+              function gtag(){dataLayer.push(arguments);}
+              gtag('consent', 'default', {
+                ad_storage: 'denied',
+                ad_user_data: 'denied',
+                ad_personalization: 'denied',
+                analytics_storage: 'denied',
+                functionality_storage: 'granted',
+                security_storage: 'granted',
+                wait_for_update: 500
+              });
+            `,
+          }}
+        />
+
+        {/* AdSense script stays disabled until AdSense approval and explicit NEXT_PUBLIC_ENABLE_ADSENSE=true opt-in */}
+        {enableAdSenseScript && (
           <Script
             src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${config.adsensePublisherId}`}
             strategy="lazyOnload"
@@ -196,8 +226,14 @@ export default async function RootLayout({ children }) {
       <body className="min-h-screen">
         {/* Announcement Bar */}
         {nav?.showAnnouncement && (
-          <div className="bg-[#0878F9] text-white py-2 text-center text-[10px] font-black uppercase tracking-[0.2em]">
-            {nav.announcementBar}
+          <div className="bg-[#0878F9] text-white py-2 px-4 text-center text-[10px] font-black uppercase tracking-[0.2em]">
+            {announcementLink ? (
+              <Link href={announcementLink} className="hover:underline inline-block">
+                {nav.announcementBar}
+              </Link>
+            ) : (
+              nav.announcementBar
+            )}
           </div>
         )}
 
@@ -334,12 +370,14 @@ export default async function RootLayout({ children }) {
                <p className="text-[9px] font-bold text-slate-500 uppercase tracking-widest">
                  {config?.footerCopyright || `© ${new Date().getFullYear()} FUTUREFLOW AI — ALL RIGHTS RESERVED`}
                </p>
-               <div className="flex gap-10">
+               <div className="flex items-center gap-6">
+                  <ConsentPreferencesButton />
                   <span className="text-[9px] font-bold text-slate-400 uppercase tracking-[0.3em]">Built for the AI Era</span>
                </div>
              </div>
           </div>
         </footer>
+        <ConsentBanner />
       </body>
     </html>
   );

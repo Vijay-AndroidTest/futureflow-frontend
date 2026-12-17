@@ -1,8 +1,5 @@
 import { client } from "../../sanity/client";
-import { urlFor } from "../../sanity/imageBuilder";
-import Link from "next/link";
 import LoadMoreGrid from "../../components/LoadMoreGrid";
-import { Suspense } from "react";
 
 export async function generateMetadata() {
   const config = await client.fetch(`*[_type == "siteSettings"][0]{ siteName, siteTagline }`);
@@ -25,28 +22,30 @@ export default async function PostIndex() {
       mainImage,
       publishedAt,
       readTime,
-      description
+      description,
+      tags,
+      "category": category->{ title, slug },
+      "categories": categories[defined(@)]->{ title, slug }
     },
     "home": *[_type == "homepageSettings"][0]{
-        featuredPosts[]->{ _id, title, slug, mainImage, publishedAt, readTime }
+      featuredPosts[]->{
+        _id,
+        title,
+        slug,
+        mainImage,
+        publishedAt,
+        readTime,
+        "category": category->{ title, slug },
+        "categories": categories[defined(@)]->{ title, slug }
+      }
     }
   }`);
 
-  const posts = data.posts;
+  const posts = data.posts || [];
   const featured = data.home?.featuredPosts || [];
 
   return (
-    <main className="max-w-7xl mx-auto px-6 py-12 md:py-20">
-      <Suspense fallback={<div className="py-20 text-center text-slate-400 font-bold uppercase tracking-widest text-xs">Loading Archive...</div>}>
-        <ArchiveContent posts={posts} featured={featured} />
-      </Suspense>
-    </main>
-  );
-}
-
-function ArchiveContent({ posts, featured }) {
-  return (
-    <>
+    <div className="max-w-7xl mx-auto px-6 py-12 md:py-20">
       <div className="mb-12 md:mb-20">
         <h1 className="text-4xl sm:text-6xl md:text-7xl font-black brand-header tracking-tight mb-4 text-[#0B1739]">
           The Archive
@@ -56,10 +55,16 @@ function ArchiveContent({ posts, featured }) {
         </p>
       </div>
 
-      {/* Grid of posts with Client-side filtering */}
+      {/* Grid of posts with Static HTML + Client-side filtering & Load More */}
       <section>
-        <LoadMoreGrid initialPosts={posts} featuredPosts={featured} postsPerPage={30} />
+        <LoadMoreGrid
+          initialPosts={posts}
+          featuredPosts={featured}
+          postsPerPage={30}
+          currentPage={1}
+          basePath="/post"
+        />
       </section>
-    </>
+    </div>
   );
 }

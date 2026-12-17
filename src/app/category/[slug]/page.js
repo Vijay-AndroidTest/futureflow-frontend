@@ -1,9 +1,7 @@
 import { client } from "../../../sanity/client";
-import { urlFor } from "../../../sanity/imageBuilder";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import LoadMoreGrid from "../../../components/LoadMoreGrid";
-import { Suspense } from "react";
 
 export async function generateStaticParams() {
   const categories = await client.fetch(`*[_type == "category" && !(_id in path("drafts.**")) && defined(slug.current)]{ "slug": slug.current }`);
@@ -69,7 +67,10 @@ export default async function CategoryPage({ params }) {
         mainImage,
         publishedAt,
         readTime,
-        description
+        description,
+        tags,
+        "category": category->{ title, slug },
+        "categories": categories[defined(@)]->{ title, slug }
       }
     }`,
     { slug: slug }
@@ -79,8 +80,10 @@ export default async function CategoryPage({ params }) {
     notFound();
   }
 
+  const fallbackCategory = { title: data.title, slug: { current: slug } };
+
   return (
-    <main className="max-w-7xl mx-auto px-6 py-12 md:py-20">
+    <div className="max-w-7xl mx-auto px-6 py-12 md:py-20">
       <div className="mb-12 md:mb-20 border-b border-slate-100 pb-12 md:pb-16">
         <span className="text-[#0878F9] text-[10px] font-black uppercase tracking-[0.4em] mb-4 block">
           Category Archive
@@ -95,16 +98,20 @@ export default async function CategoryPage({ params }) {
         )}
       </div>
 
-      <Suspense fallback={<div className="py-20 text-center text-slate-400 font-bold uppercase tracking-widest text-xs">Loading articles...</div>}>
-        {data.posts && data.posts.length > 0 ? (
-          <LoadMoreGrid initialPosts={data.posts} postsPerPage={30} />
-        ) : (
-          <div className="py-20 text-center">
-            <p className="text-slate-400 font-bold uppercase tracking-widest">No articles found in this category.</p>
-            <Link href="/" className="mt-8 inline-block bg-[#0878F9] hover:bg-[#0660c8] text-white px-8 py-3 rounded-lg font-black text-[10px] uppercase tracking-widest transition-colors">Back to Home</Link>
-          </div>
-        )}
-      </Suspense>
-    </main>
+      {data.posts && data.posts.length > 0 ? (
+        <LoadMoreGrid
+          initialPosts={data.posts}
+          postsPerPage={30}
+          currentPage={1}
+          basePath={`/category/${slug}`}
+          fallbackCategory={fallbackCategory}
+        />
+      ) : (
+        <div className="py-20 text-center">
+          <p className="text-slate-400 font-bold uppercase tracking-widest">No articles found in this category.</p>
+          <Link href="/" className="mt-8 inline-block bg-[#0878F9] hover:bg-[#0660c8] text-white px-8 py-3 rounded-lg font-black text-[10px] uppercase tracking-widest transition-colors">Back to Home</Link>
+        </div>
+      )}
+    </div>
   );
 }
