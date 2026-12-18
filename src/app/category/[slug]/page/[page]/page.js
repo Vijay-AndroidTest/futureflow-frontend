@@ -19,12 +19,21 @@ export async function generateStaticParams() {
       params.push({ slug: cat.slug, page: String(p) });
     }
   }
+  if (params.length === 0) {
+    return [{ slug: '_placeholder', page: '1' }];
+  }
   return params;
 }
 
 export async function generateMetadata({ params }) {
   const { slug, page } = await params;
   const pageNum = Number(page);
+  if (!slug || !Number.isInteger(pageNum) || pageNum < 2) {
+    return {
+      title: 'Page Not Found',
+      robots: { index: false, follow: false },
+    };
+  }
   const data = await client.fetch(
     `*[_type == "category" && !(_id in path("drafts.**")) && slug.current == $slug && defined(slug.current)][0]{
       title,
